@@ -158,4 +158,51 @@ final class DolitabTest extends TestCase
 		);
 		$this->assertSame(array(), Dolitab::rangSequenceAfterMoveTab($lines, 0, -1));
 	}
+
+	public function testTabList()
+	{
+		$lines = array(
+			L(array('id' => 10, 'description' => 'Prépa', 'array_options' => opt(array('dolitab_type' => 'tab', 'dolitab_color' => '#C0504D', 'dolitab_page_break' => 1)))),
+			L(array('id' => 11)),
+			L(array('id' => 20, 'description' => 'Pose', 'array_options' => opt(array('dolitab_type' => 'tab')))),
+		);
+		$tabs = Dolitab::tabList($lines);
+		$this->assertCount(2, $tabs);
+		$this->assertSame(10, $tabs[0]['lineid']);
+		$this->assertSame('Prépa', $tabs[0]['label']);
+		$this->assertSame('#C0504D', $tabs[0]['color']);
+		$this->assertTrue($tabs[0]['pageBreak']);
+		$this->assertSame('', $tabs[1]['color']);
+	}
+
+	public function testResolveMembershipExplicitAndImplicit()
+	{
+		$lines = array(
+			L(array('id' => 5)),                                                                       // avant tout onglet -> 1er onglet
+			L(array('id' => 10, 'array_options' => opt(array('dolitab_type' => 'tab')))),              // onglet
+			L(array('id' => 11)),                                                                       // implicite -> 10
+			L(array('id' => 12, 'array_options' => opt(array('dolitab_type' => 'subtitle', 'dolitab_fk_tab' => 10)))),
+			L(array('id' => 20, 'array_options' => opt(array('dolitab_type' => 'tab')))),              // onglet
+			L(array('id' => 21, 'array_options' => opt(array('dolitab_fk_tab' => 10)))),               // explicite -> 10 (bien que place sous 20)
+			L(array('id' => 22)),                                                                       // implicite -> 20
+			L(array('id' => 23, 'array_options' => opt(array('dolitab_fk_tab' => 999)))),              // fk invalide -> courant (20)
+		);
+		$map = Dolitab::resolveMembership($lines);
+		$this->assertSame(10, $map[5]);
+		$this->assertSame(10, $map[10]);
+		$this->assertSame(10, $map[11]);
+		$this->assertSame(10, $map[12]);
+		$this->assertSame(20, $map[20]);
+		$this->assertSame(10, $map[21]);
+		$this->assertSame(20, $map[22]);
+		$this->assertSame(20, $map[23]);
+	}
+
+	public function testResolveMembershipNoTabs()
+	{
+		$lines = array(L(array('id' => 1)), L(array('id' => 2)));
+		$map = Dolitab::resolveMembership($lines);
+		$this->assertSame(0, $map[1]);
+		$this->assertSame(0, $map[2]);
+	}
 }

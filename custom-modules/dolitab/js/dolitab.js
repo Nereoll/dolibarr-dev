@@ -1,36 +1,42 @@
 /* dolitab.js — barre d'onglets filtrantes pour la fiche devis Dolibarr.
  *
- * Aucune dependance. Les fonctions pures sont exposees sur window.Dolitab
- * pour les tests unitaires (Vitest + jsdom).
+ * Appartenance des lignes : fournie par le serveur dans DOLITAB_CONFIG.membership
+ * (lineId -> lineId de l'onglet). Le JS ne fait aucune deduction de position.
  *
- * Principe de securite : la classe body.dolitab-active n'est posee qu'apres
- * une initialisation reussie. Tout le CSS de masquage est conditionne a cette
- * classe -> en cas d'erreur JS, l'ecran reste l'ecran Dolibarr standard.
+ * Securite : body.dolitab-active n'est posee qu'apres une init reussie ; tout le
+ * CSS de masquage y est conditionne -> sans JS, ecran Dolibarr standard.
  */
 (function () {
 	'use strict';
 
-	var CFG = (typeof window !== 'undefined' && window.DOLITAB_CONFIG) || {
-		propalId: 0, filo: 0, palette: [], defaultColor: '#4F81BD', i18n: {}
-	};
+	var CFG = (typeof window !== 'undefined' && window.DOLITAB_CONFIG) || {};
+	CFG.tabs = CFG.tabs || [];
+	CFG.membership = CFG.membership || {};
+	CFG.palette = CFG.palette || [];
+	CFG.i18n = CFG.i18n || {};
+	CFG.defaultColor = CFG.defaultColor || '#4F81BD';
+	CFG.propalId = CFG.propalId || 0;
+	CFG.filo = CFG.filo || 0;
 
 	var INFOS = 'infos';
-	var CANON = null; // ordre canonique des lignes (pour un FILO idempotent)
 
-	function t(key, dflt) {
-		return (CFG.i18n && CFG.i18n[key]) || dflt || key;
-	}
+	function t(key, dflt) { return (CFG.i18n && CFG.i18n[key]) || dflt || key; }
 
-	/* ------------------------------------------------------------------ *
-	 * Fonctions pures (testables)                                         *
-	 * ------------------------------------------------------------------ */
+	/* ---------------- fonctions pures (testables) ---------------- */
 
-	function activeTabStorageKey(propalId) {
-		return 'dolitab:propal:' + propalId;
-	}
+	function activeTabStorageKey(propalId) { return 'dolitab:propal:' + propalId; }
 
 	function isValidHexColor(c) {
 		return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+	}
+
+	function rowLineId(tr) {
+		if (!tr) return 0;
+		if (tr.getAttribute && tr.getAttribute('data-lineid')) {
+			return parseInt(tr.getAttribute('data-lineid'), 10) || 0;
+		}
+		var m = /^row-(\d+)$/.exec(tr.id || '');
+		return m ? parseInt(m[1], 10) : 0;
 	}
 
 	function rowKind(tr) {
@@ -42,48 +48,21 @@
 		return 'line';
 	}
 
+	/* membership : {lineId: tabLineId}. Retourne l'onglet d'une ligne (0 si inconnu). */
+	function tabOf(lineId, membership) {
+		return membership[lineId] || membership[String(lineId)] || 0;
+	}
+
 	function markerLabel(tr) {
-		var titleEl = tr.querySelector ? tr.querySelector('.dolitab-marker-title') : null;
-		var txt = titleEl ? titleEl.textContent : (tr.textContent || '');
-		return txt.replace(/\s+/g, ' ').trim();
-	}
-
-	function tabsFromRows(rows) {
-		var out = [];
-		for (var i = 0; i < rows.length; i++) {
-			if (rowKind(rows[i]) === 'tab') {
-				out.push({
-					lineid: parseInt(rows[i].getAttribute('data-lineid'), 10),
-					label: markerLabel(rows[i]),
-					color: rows[i].getAttribute('data-color') || '',
-					el: rows[i]
-				});
-			}
-		}
-		return out;
-	}
-
-	/* Retourne [{el, kind, tabId}] : tabId = lineid du marqueur d'onglet courant
-	   (null tant qu'aucun onglet n'a ete rencontre). */
-	function classifyRows(rows) {
-		var current = null, res = [];
-		for (var i = 0; i < rows.length; i++) {
-			var k = rowKind(rows[i]);
-			if (k === 'tab') current = parseInt(rows[i].getAttribute('data-lineid'), 10);
-			res.push({ el: rows[i], kind: k, tabId: current });
-		}
-		return res;
+		var el = tr.querySelector ? tr.querySelector('.dolitab-marker-title') : null;
+		return (el ? el.textContent : (tr.textContent || '')).replace(/\s+/g, ' ').trim();
 	}
 
 	function reverseWithin(container, rowEls) {
-		for (var i = rowEls.length - 1; i >= 0; i--) {
-			container.appendChild(rowEls[i]);
-		}
+		for (var i = rowEls.length - 1; i >= 0; i--) container.appendChild(rowEls[i]);
 	}
 
-	/* ------------------------------------------------------------------ *
-	 * DOM helpers                                                         *
-	 * ------------------------------------------------------------------ */
+	/* ---------------- DOM ---------------- */
 
 	function findLinesTable() {
 		var marker = document.querySelector('tr.dolitab-marker');
@@ -96,26 +75,27 @@
 
 	function tableRows(table) {
 		var tbody = table.tBodies && table.tBodies[0] ? table.tBodies[0] : table;
-		return [].filter.call(tbody.children || [], function (el) {
-			return el.tagName === 'TR';
-		});
+		return [].filter.call(tbody.children || [], function (el) { return el.tagName === 'TR'; });
 	}
 
 	function headerBlockEl() {
-		if (headerBlockEl._cached !== undefined) return headerBlockEl._cached;
-		headerBlockEl._cached =
-			document.querySelector('.fichecenter .fichehalfleft') ||
-			document.querySelector('.fichecenter') ||
-			null;
-		return headerBlockEl._cached;
+		if (headerBlockEl._c !== undefined) return headerBlockEl._c;
+		headerBlockEl._c = document.querySelector('.fichecenter .fichehalfleft')
+			|| document.querySelector('.fichecenter') || null;
+		return headerBlockEl._c;
+	}
+
+	function addLineForm() {
+		return document.querySelector('form[name="addproduct"]')
+			|| (document.querySelector('#tablelines') && document.querySelector('#tablelines').closest('form'))
+			|| document.querySelector('#formdolibarr')
+			|| null;
 	}
 
 	function safeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
-	function safeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* noop */ } }
+	function safeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
 
-	/* ------------------------------------------------------------------ *
-	 * Rendu de la barre d'onglets                                         *
-	 * ------------------------------------------------------------------ */
+	/* ---------------- barre d'onglets ---------------- */
 
 	function pill(label, value, color) {
 		var b = document.createElement('button');
@@ -123,101 +103,229 @@
 		b.className = 'dolitab-pill';
 		b.setAttribute('data-tab', value);
 		b.textContent = label;
-		if (isValidHexColor(color)) {
-			b.style.setProperty('--dolitab-color', color);
-		}
+		if (isValidHexColor(color)) b.style.setProperty('--dolitab-color', color);
 		return b;
 	}
 
-	function buildTabBar(tabs) {
+	function buildTabBar() {
+		var hasTabs = CFG.tabs.length > 0;
 		var bar = document.createElement('div');
 		bar.className = 'dolitab-tabbar';
 
-		bar.appendChild(pill('★ ' + t('infos', 'Infos'), INFOS, ''));
-		tabs.forEach(function (tab) {
-			bar.appendChild(pill(tab.label || t('newtab', 'Onglet'), String(tab.lineid), tab.color));
-		});
+		if (hasTabs) {
+			bar.appendChild(pill('★ ' + t('infos', 'Infos'), INFOS, ''));
+			CFG.tabs.forEach(function (tab) {
+				bar.appendChild(pill(tab.label || t('newtab', 'Onglet'), String(tab.lineid), tab.color));
+			});
+		}
 
-		var add = pill('+', 'add', '');
-		add.classList.add('dolitab-pill-add');
-		bar.appendChild(add);
+		var addTabBtn = pill('+ ' + t('tab', 'Onglet'), 'addtab', '');
+		addTabBtn.classList.add('dolitab-pill-add');
+		bar.appendChild(addTabBtn);
 
-		var filo = document.createElement('button');
-		filo.type = 'button';
-		filo.className = 'dolitab-filo' + (CFG.filo ? ' on' : '');
-		filo.textContent = t('filo', 'Affichage inverse');
-		bar.appendChild(filo);
+		if (hasTabs) {
+			var addSubBtn = pill('+ ' + t('subtitle', 'Sous-titre'), 'addsub', '');
+			addSubBtn.classList.add('dolitab-pill-add');
+			bar.appendChild(addSubBtn);
+
+			var filo = document.createElement('button');
+			filo.type = 'button';
+			filo.className = 'dolitab-filo' + (CFG.filo ? ' on' : '');
+			filo.textContent = t('filo', 'Affichage inverse');
+			bar.appendChild(filo);
+		} else {
+			var hint = document.createElement('span');
+			hint.className = 'dolitab-hint';
+			hint.textContent = t('nohint', 'Aucun onglet — cliquez « + Onglet » pour commencer.');
+			bar.appendChild(hint);
+		}
 
 		return bar;
 	}
 
-	/* ------------------------------------------------------------------ *
-	 * Selection / filtrage                                                *
-	 * ------------------------------------------------------------------ */
+	/* ---------------- selection / filtrage ---------------- */
 
-	var STATE = { table: null, rows: [], tabs: [] };
+	var STATE = { table: null, rows: [], canon: [] };
 
 	function selectTab(tabId) {
 		var isInfos = (tabId === INFOS);
-		var wanted = String(tabId);
+		var wanted = parseInt(tabId, 10);
 
-		var cls = classifyRows(STATE.rows);
-		cls.forEach(function (r) {
-			if (r.kind === 'header') { r.el.style.display = ''; return; }
-			var show = !isInfos && String(r.tabId) === wanted;
-			r.el.style.display = show ? '' : 'none';
+		STATE.rows.forEach(function (tr) {
+			if (rowKind(tr) === 'header') { tr.style.display = ''; return; }
+			var lid = rowLineId(tr);
+			// Lignes sans id (formulaire d'ajout, lignes techniques) : toujours visibles.
+			if (!lid) { tr.style.display = isInfos ? 'none' : ''; return; }
+			var owner = tabOf(lid, CFG.membership);
+			// Ligne inconnue de la map : on ne la masque pas.
+			if (!owner) { tr.style.display = isInfos ? 'none' : ''; return; }
+			var show = !isInfos && owner === wanted;
+			tr.style.display = show ? '' : 'none';
 		});
+
+		// Place la bande de l'onglet actif juste apres la ligne d'en-tete.
+		if (!isInfos && STATE.table) {
+			var tbody = STATE.table.tBodies && STATE.table.tBodies[0] ? STATE.table.tBodies[0] : STATE.table;
+			var markerRow = null;
+			STATE.rows.forEach(function (tr) {
+				if (rowKind(tr) === 'tab' && rowLineId(tr) === wanted) markerRow = tr;
+			});
+			if (markerRow) {
+				var afterHeader = tbody.querySelector('tr.liste_titre');
+				if (afterHeader && afterHeader.nextSibling !== markerRow) {
+					tbody.insertBefore(markerRow, afterHeader.nextSibling);
+				} else if (!afterHeader && tbody.firstChild !== markerRow) {
+					tbody.insertBefore(markerRow, tbody.firstChild);
+				}
+			}
+		}
 
 		toggleHeaderBlock(isInfos);
 		if (STATE.table) STATE.table.style.display = isInfos ? 'none' : '';
 
 		[].forEach.call(document.querySelectorAll('.dolitab-pill'), function (p) {
-			p.classList.toggle('active', p.getAttribute('data-tab') === wanted);
+			p.classList.toggle('active', p.getAttribute('data-tab') === String(tabId));
 		});
 
 		if (!isInfos) {
-			safeSet(activeTabStorageKey(CFG.propalId), wanted);
-			setTargetTabField(tabId);
-			if (CFG.filo) applyFilo(tabId);
+			safeSet(activeTabStorageKey(CFG.propalId), String(tabId));
+			syncTargetTab(wanted);
+			if (CFG.filo) applyFilo(wanted);
 		}
+	}
+
+	function currentActiveTab() {
+		var a = document.querySelector('.dolitab-pill.active');
+		var v = a ? a.getAttribute('data-tab') : null;
+		if (v && v !== INFOS && v.indexOf('add') !== 0) return parseInt(v, 10);
+		return CFG.tabs.length ? CFG.tabs[0].lineid : 0;
 	}
 
 	function applyFilo(tabId) {
 		if (!STATE.table) return;
 		var tbody = STATE.table.tBodies && STATE.table.tBodies[0] ? STATE.table.tBodies[0] : STATE.table;
-		// repartir de l'ordre canonique pour rester idempotent
-		var canon = CANON || STATE.rows;
-		var cls = classifyRows(canon);
-		var group = cls.filter(function (r) {
-			return r.kind === 'line' && String(r.tabId) === String(tabId);
-		}).map(function (r) { return r.el; });
-		// remet d'abord le groupe dans l'ordre canonique, puis l'inverse
-		group.forEach(function (el) { tbody.appendChild(el); });
+		var group = STATE.canon.filter(function (tr) {
+			return rowKind(tr) === 'line' && tabOf(rowLineId(tr), CFG.membership) === tabId;
+		});
+		group.forEach(function (el) { tbody.appendChild(el); }); // remet dans l'ordre canon
 		reverseWithin(tbody, group);
-		// les marqueurs et lignes hors groupe restent a leur place naturelle :
-		// on re-applique l'ordre canonique global apres coup n'est pas necessaire
-		// car selectTab ne montre que ce groupe.
 	}
 
-	/* ------------------------------------------------------------------ *
-	 * Stubs completes dans les taches suivantes                           *
-	 * ------------------------------------------------------------------ */
+	/* ---------------- rattachement des nouvelles lignes ---------------- */
+
+	function syncTargetTab(tabId) {
+		var form = addLineForm();
+		if (!form) return;
+		var inp = form.querySelector('input[name="options_dolitab_fk_tab"]');
+		if (!inp) {
+			inp = document.createElement('input');
+			inp.type = 'hidden';
+			inp.name = 'options_dolitab_fk_tab';
+			form.appendChild(inp);
+		}
+		inp.value = tabId || '';
+		[].forEach.call(document.querySelectorAll('.dolitab-target-tab'), function (i) { i.value = tabId || ''; });
+	}
+
+	/* ---------------- onglet Infos ---------------- */
 
 	function toggleHeaderBlock(show) {
 		var el = headerBlockEl();
 		if (el) el.style.display = show ? '' : 'none';
 	}
 
-	function setTargetTabField(tabId) {
-		[].forEach.call(document.querySelectorAll('.dolitab-target-tab'), function (i) {
-			i.value = tabId;
+	/* ---------------- actions ---------------- */
+
+	function postAction(fields) {
+		var f = document.createElement('form');
+		f.method = 'POST';
+		f.action = window.location.pathname + window.location.search;
+		var tok = document.querySelector('input[name="token"]');
+		if (tok) fields.token = tok.value;
+		Object.keys(fields).forEach(function (k) {
+			var i = document.createElement('input');
+			i.type = 'hidden'; i.name = k; i.value = fields[k];
+			f.appendChild(i);
 		});
+		document.body.appendChild(f);
+		f.submit();
 	}
 
-	function addTab() { /* Tache 7 */ }
-	function toggleFilo() { /* Tache 9 */ }
-	function openColorPopover() { /* Tache 8 */ }
-	function renameMarker() { /* Tache 7 */ }
+	function addTab() {
+		var name = window.prompt(t('newtabprompt', 'Nom du nouvel onglet'), t('newtab', 'Nouvel onglet'));
+		if (name === null) return;
+		postAction({ action: 'dolitab_addtab', dolitab_label: name });
+	}
+
+	function addSubtitle() {
+		var name = window.prompt(t('newsubtitleprompt', 'Nom du sous-titre'), t('newsubtitle', 'Nouveau sous-titre'));
+		if (name === null) return;
+		postAction({ action: 'dolitab_addsubtitle', dolitab_label: name, dolitab_target_tab: currentActiveTab() });
+	}
+
+	function renameMarker(lineid) {
+		var el = document.querySelector('tr.dolitab-marker[data-lineid="' + lineid + '"] .dolitab-marker-title');
+		var name = window.prompt(t('renameprompt', 'Nouveau nom'), el ? el.textContent.trim() : '');
+		if (name === null) return;
+		postAction({ action: 'dolitab_renamemarker', lineid: lineid, dolitab_label: name });
+	}
+
+	function toggleFilo() {
+		postAction({ action: 'dolitab_togglefilo', value: CFG.filo ? 0 : 1 });
+	}
+
+	function closeColorPopover() {
+		var p = document.querySelector('.dolitab-colorpop');
+		if (p) p.parentNode.removeChild(p);
+		document.removeEventListener('click', outsideColorClose, true);
+	}
+
+	function outsideColorClose(e) {
+		if (!e.target.closest || !e.target.closest('.dolitab-colorpop, .dolitab-act[data-act="color"]')) {
+			closeColorPopover();
+		}
+	}
+
+	function applyColor(lineid, hex) {
+		if (!isValidHexColor(hex)) return;
+		postAction({ action: 'dolitab_setcolor', lineid: lineid, dolitab_color: hex });
+	}
+
+	function openColorPopover(lineid, anchor) {
+		closeColorPopover();
+		var pop = document.createElement('div');
+		pop.className = 'dolitab-colorpop';
+
+		(CFG.palette || []).forEach(function (hex) {
+			if (!isValidHexColor(hex)) return;
+			var sw = document.createElement('span');
+			sw.className = 'dolitab-swatch';
+			sw.style.background = hex;
+			sw.title = hex;
+			sw.addEventListener('click', function () { applyColor(lineid, hex); });
+			pop.appendChild(sw);
+		});
+
+		pop.appendChild(document.createElement('br'));
+		var label = document.createElement('label');
+		label.className = 'dolitab-colorpop-custom';
+		label.textContent = t('customcolor', 'Personnalisé') + ' ';
+		var input = document.createElement('input');
+		input.type = 'color';
+		var current = anchor.closest('tr.dolitab-marker');
+		input.value = (current && isValidHexColor(current.getAttribute('data-color')))
+			? current.getAttribute('data-color') : (CFG.defaultColor || '#4F81BD');
+		input.addEventListener('change', function () { applyColor(lineid, input.value); });
+		label.appendChild(input);
+		pop.appendChild(label);
+
+		document.body.appendChild(pop);
+		var r = anchor.getBoundingClientRect();
+		pop.style.left = (window.pageXOffset + r.left) + 'px';
+		pop.style.top = (window.pageYOffset + r.bottom + 4) + 'px';
+
+		setTimeout(function () { document.addEventListener('click', outsideColorClose, true); }, 0);
+	}
 
 	function wireActions() {
 		var bar = document.querySelector('.dolitab-tabbar');
@@ -227,7 +335,8 @@
 				if (p) {
 					e.preventDefault();
 					var v = p.getAttribute('data-tab');
-					if (v === 'add') return addTab();
+					if (v === 'addtab') return addTab();
+					if (v === 'addsub') return addSubtitle();
 					return selectTab(v === INFOS ? INFOS : parseInt(v, 10));
 				}
 				if (e.target.closest && e.target.closest('.dolitab-filo')) {
@@ -236,49 +345,67 @@
 				}
 			});
 		}
+
+		if (STATE.table) {
+			STATE.table.addEventListener('click', function (e) {
+				var a = e.target.closest && e.target.closest('.dolitab-act');
+				if (!a) return;
+				e.preventDefault();
+				var lineid = a.getAttribute('data-lineid');
+				switch (a.getAttribute('data-act')) {
+					case 'rename': return renameMarker(lineid);
+					case 'color': return openColorPopover(lineid, a);
+					case 'left': return postAction({ action: 'dolitab_movetab', lineid: lineid, direction: -1 });
+					case 'right': return postAction({ action: 'dolitab_movetab', lineid: lineid, direction: 1 });
+					case 'delete': return postAction({ action: 'dolitab_ask_delete', lineid: lineid });
+				}
+			});
+			STATE.table.addEventListener('change', function (e) {
+				var cb = e.target;
+				if (cb && cb.classList && cb.classList.contains('dolitab-pagebreak')) {
+					postAction({ action: 'dolitab_setpagebreak', lineid: cb.getAttribute('data-lineid'), value: cb.checked ? 1 : 0 });
+				}
+			});
+		}
 	}
 
-	/* ------------------------------------------------------------------ *
-	 * Init                                                                *
-	 * ------------------------------------------------------------------ */
+	/* ---------------- init ---------------- */
 
 	function init() {
-		if (document.querySelector('.dolitab-tabbar')) return; // deja initialise
+		if (document.querySelector('.dolitab-tabbar')) return;
 
 		var table = findLinesTable();
-		if (!table) return;
-
-		var rows = tableRows(table);
-		var tabs = tabsFromRows(rows);
-		if (!tabs.length) return; // pas d'onglet -> ecran standard
+		if (!table) return; // pas de tableau de lignes -> on ne fait rien
 
 		STATE.table = table;
-		STATE.rows = rows;
-		STATE.tabs = tabs;
-		CANON = rows.slice();
+		STATE.rows = tableRows(table);
+		STATE.canon = STATE.rows.slice();
 
-		var bar = buildTabBar(tabs);
+		var bar = buildTabBar();
 		table.parentNode.insertBefore(bar, table);
-		document.body.classList.add('dolitab-active');
 
 		wireActions();
 
+		if (!CFG.tabs.length) {
+			// aucun onglet : barre reduite a "+ Onglet", aucun masquage.
+			return;
+		}
+
+		document.body.classList.add('dolitab-active');
 		var stored = safeGet(activeTabStorageKey(CFG.propalId));
-		var initial = (stored && tabs.some(function (x) { return String(x.lineid) === stored; }))
-			? parseInt(stored, 10)
-			: tabs[0].lineid;
+		var ids = CFG.tabs.map(function (x) { return String(x.lineid); });
+		var initial = (stored && ids.indexOf(stored) !== -1) ? parseInt(stored, 10) : CFG.tabs[0].lineid;
 		selectTab(initial);
 	}
-
-	/* ------------------------------------------------------------------ */
 
 	if (typeof window !== 'undefined') {
 		window.Dolitab = {
 			activeTabStorageKey: activeTabStorageKey,
 			isValidHexColor: isValidHexColor,
 			rowKind: rowKind,
-			tabsFromRows: tabsFromRows,
-			classifyRows: classifyRows,
+			rowLineId: rowLineId,
+			tabOf: tabOf,
+			markerLabel: markerLabel,
 			reverseWithin: reverseWithin,
 			_init: init,
 			_selectTab: selectTab

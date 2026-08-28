@@ -91,16 +91,34 @@ class ActionsDolitab
 
 		$palette = array_values(array_filter(array_map('trim', explode(',', getDolGlobalString('DOLITAB_PALETTE')))));
 
+		// Onglets + appartenance de chaque ligne, calcules server-side.
+		$tabs = array();
+		$membership = array();
+		if (!empty($GLOBALS['object']) && is_object($GLOBALS['object'])
+			&& isset($GLOBALS['object']->element) && $GLOBALS['object']->element === 'propal'
+			&& !empty($GLOBALS['object']->lines) && is_array($GLOBALS['object']->lines)) {
+			$lines = $GLOBALS['object']->lines;
+			$tabs = Dolitab::tabList($lines);
+			$membership = Dolitab::resolveMembership($lines);
+		}
+
 		$cfg = array(
 			'propalId' => $propalId,
 			'filo' => $filo,
 			'palette' => $palette,
 			'defaultColor' => getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#4F81BD'),
+			'tabs' => $tabs,
+			'membership' => (object) $membership, // objet JSON {lineId: tabId}
 			'i18n' => array(
 				'infos' => $langs->transnoentitiesnoconv('DolitabTabInfos'),
 				'filo' => $langs->transnoentitiesnoconv('DolitabFilo'),
+				'tab' => $langs->transnoentitiesnoconv('DolitabTab'),
+				'subtitle' => $langs->transnoentitiesnoconv('DolitabSubtitleWord'),
+				'subtotal' => $langs->transnoentitiesnoconv('DolitabSubtotal'),
 				'newtab' => $langs->transnoentitiesnoconv('DolitabNewTabName'),
+				'newsubtitle' => $langs->transnoentitiesnoconv('DolitabNewSubtitleName'),
 				'newtabprompt' => $langs->transnoentitiesnoconv('DolitabNewTabPrompt'),
+				'newsubtitleprompt' => $langs->transnoentitiesnoconv('DolitabNewSubtitlePrompt'),
 				'renameprompt' => $langs->transnoentitiesnoconv('DolitabRenamePrompt'),
 			),
 		);
@@ -159,17 +177,16 @@ class ActionsDolitab
 		$dolitabColor = Dolitab::lineColor($line);
 		$dolitabPageBreak = (bool) Dolitab::opt($line, 'dolitab_page_break');
 
-		// Sous-total du groupe pour un sous-titre : lignes jusqu'au prochain marqueur.
+		// Sous-total d'un sous-titre : lignes du meme onglet situees apres lui,
+		// jusqu'au prochain sous-titre ou onglet (dans l'ordre du tableau).
 		$dolitabSubtotalHT = 0.0;
 		if ($dolitabType === Dolitab::TYPE_SUBTITLE && $pos >= 0) {
-			$end = count($lines);
 			for ($i = $pos + 1; $i < count($lines); $i++) {
 				if (Dolitab::isMarker($lines[$i])) {
-					$end = $i;
 					break;
 				}
+				$dolitabSubtotalHT += (float) (isset($lines[$i]->total_ht) ? $lines[$i]->total_ht : 0);
 			}
-			$dolitabSubtotalHT = Dolitab::subtotalHT($lines, $pos + 1, $end);
 		}
 
 		$dolitabEditable = (isset($object->statut) && $object->statut == 0) && $user->hasRight('propal', 'creer');
@@ -181,5 +198,259 @@ class ActionsDolitab
 		include dol_buildpath('/dolitab/core/tpl/dolitab_marker.tpl.php');
 
 		return 1;
+	}
+
+	/**
+	 * Hook doActions : traite les actions de creation / edition des marqueurs.
+	 *
+	 * @param  array        $parameters
+	 * @param  CommonObject $object
+	 * @param  string       $action
+	 * @param  HookManager  $hookmanager
+	 * @return int
+	 */
+	public function doActions($parameters, &$object, &$action, $hookmanager)
+	{
+		global $langs, $user;
+
+		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
+			return 0;
+		}
+
+		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_renamemarker', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_togglefilo');
+		if (!in_array($action, $handled, true)) {
+			return 0;
+		}
+
+		$langs->load('dolitab@dolitab');
+
+		if (!$user->hasRight('propal', 'creer') || (isset($object->statut) && $object->statut != 0)) {
+			setEventMessages($langs->trans('NotEnoughPermissions'), null, 'errors');
+			$action = '';
+			return 0;
+		}
+
+		if ($action === 'dolitab_addtab' || $action === 'dolitab_addsubtitle') {
+			$isTab = ($action === 'dolitab_addtab');
+			$label = GETPOST('dolitab_label', 'alphanohtml');
+			if ($label === '') {
+				$label = $langs->trans($isTab ? 'DolitabNewTabName' : 'DolitabNewSubtitleName');
+			}
+
+			// Premier onglet ? (avant creation)
+			$this->reloadLines($object);
+			$isFirstTab = $isTab && count(Dolitab::tabList(isset($object->lines) ? $object->lines : array())) === 0;
+
+			// Sous-titre : rattache a l'onglet actif via l'extrafield dolitab_fk_tab.
+			$fkTab = $isTab ? 0 : GETPOSTINT('dolitab_target_tab');
+
+			$newid = $this->createMarker($object, $isTab ? Dolitab::TYPE_TAB : Dolitab::TYPE_SUBTITLE, $label, $fkTab);
+			if ($newid <= 0) {
+				setEventMessages($this->error ?: $langs->trans('Error'), $this->errors, 'errors');
+				$action = '';
+				return 0;
+			}
+
+			// Le 1er onglet absorbe toutes les lignes existantes sans rattachement.
+			if ($isFirstTab) {
+				$this->assignOrphanLinesToTab($object, $newid);
+			}
+
+			setEventMessages($langs->trans('RecordSaved'), null);
+			$action = '';
+			return 1;
+		}
+
+		if ($action === 'dolitab_renamemarker') {
+			$lineid = GETPOSTINT('lineid');
+			$label = GETPOST('dolitab_label', 'alphanohtml');
+			$line = $this->findLine($object, $lineid);
+			if ($line && Dolitab::isMarker($line)) {
+				$this->db->query('UPDATE '.MAIN_DB_PREFIX."propaldet SET description='".$this->db->escape($label)."' WHERE rowid=".((int) $lineid));
+				$this->reloadLines($object);
+				setEventMessages($langs->trans('RecordSaved'), null);
+			}
+			$action = '';
+			return 1;
+		}
+
+		if ($action === 'dolitab_setpagebreak') {
+			$lineid = GETPOSTINT('lineid');
+			$val = GETPOSTINT('value') ? 1 : 0;
+			$line = $this->findLine($object, $lineid);
+			if ($line && Dolitab::isTab($line)) {
+				$this->setExtraField($lineid, 'dolitab_page_break', $val);
+				$this->reloadLines($object);
+			}
+			$action = '';
+			return 1;
+		}
+
+		if ($action === 'dolitab_setcolor') {
+			$lineid = GETPOSTINT('lineid');
+			$color = GETPOST('dolitab_color', 'alpha');
+			if ($color !== '' && !Dolitab::isValidHexColor($color)) {
+				setEventMessages($langs->trans('ErrorBadValue'), null, 'errors');
+				$action = '';
+				return 0;
+			}
+			$line = $this->findLine($object, $lineid);
+			if ($line && Dolitab::isTab($line)) {
+				$this->setExtraField($lineid, 'dolitab_color', $color);
+				$this->reloadLines($object);
+				setEventMessages($langs->trans('RecordSaved'), null);
+			}
+			$action = '';
+			return 1;
+		}
+
+		if ($action === 'dolitab_togglefilo') {
+			$val = GETPOSTINT('value') ? 1 : 0;
+			$object->array_options['options_dolitab_filo'] = $val;
+			if (method_exists($object, 'insertExtraFields')) {
+				$object->insertExtraFields();
+			}
+			setEventMessages($langs->trans('RecordSaved'), null);
+			$action = '';
+			return 1;
+		}
+
+		return 0;
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Helpers internes                                                    *
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Cree une ligne de texte libre servant de marqueur (onglet ou sous-titre).
+	 *
+	 * @param  Propal $object
+	 * @param  string $type   Dolitab::TYPE_TAB | Dolitab::TYPE_SUBTITLE
+	 * @param  string $label
+	 * @param  int    $fkTab  rowid de l'onglet de rattachement (0 pour un onglet)
+	 * @return int            rowid de la ligne creee, ou <= 0 si echec
+	 */
+	private function createMarker(&$object, $type, $label, $fkTab = 0)
+	{
+		// Ligne texte : product_type 0, pas de produit, qty 1, prix 0 -> total 0.
+		$res = $object->addline(
+			$label,   // desc
+			0,        // pu_ht
+			1,        // qty
+			0,        // txtva
+			0, 0,     // localtax1, localtax2
+			0,        // fk_product
+			0,        // remise_percent
+			'HT',     // price_base_type
+			0,        // pu_ttc
+			0,        // info_bits
+			0,        // type (product_type)
+			-1,       // rang (append)
+			0,        // special_code
+			0,        // fk_parent_line
+			0, 0,     // fk_fournprice, pa_ht
+			'',       // label
+			'', ''    // date_start, date_end
+		);
+
+		if ($res <= 0) {
+			$this->error = $object->error;
+			$this->errors = $object->errors;
+			return 0;
+		}
+
+		$lineid = (int) $res;
+
+		// Ecriture des extrafields via l'API native de la ligne.
+		require_once DOL_DOCUMENT_ROOT.'/comm/propal/class/propal.class.php';
+		$pline = new PropaleLigne($this->db);
+		if ($pline->fetch($lineid) > 0) {
+			$pline->array_options['options_dolitab_type'] = $type;
+			if ($type === Dolitab::TYPE_TAB) {
+				$pline->array_options['options_dolitab_color'] = getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#4F81BD');
+				$pline->array_options['options_dolitab_page_break'] = getDolGlobalInt('DOLITAB_PAGEBREAK_DEFAULT', 1) ? 1 : 0;
+			} elseif ($fkTab > 0) {
+				$pline->array_options['options_dolitab_fk_tab'] = (int) $fkTab;
+			}
+			$pline->insertExtraFields();
+		}
+
+		$this->reloadLines($object);
+		return $lineid;
+	}
+
+	/**
+	 * Recharge $object->lines apres modification directe en base.
+	 *
+	 * @param  Propal $object
+	 * @return void
+	 */
+	private function reloadLines(&$object)
+	{
+		if (method_exists($object, 'fetch_lines')) {
+			$object->fetch_lines();
+		} elseif (method_exists($object, 'fetchLines')) {
+			$object->fetchLines();
+		}
+	}
+
+	/**
+	 * @param  Propal $object
+	 * @param  int    $lineid
+	 * @return object|null
+	 */
+	private function findLine($object, $lineid)
+	{
+		if (empty($object->lines) || !is_array($object->lines)) {
+			return null;
+		}
+		foreach ($object->lines as $l) {
+			if ((int) $l->id === (int) $lineid) {
+				return $l;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Rattache a l'onglet $tabLineId toutes les lignes non-marqueur de la propale
+	 * qui n'ont pas encore de dolitab_fk_tab.
+	 *
+	 * @param  Propal $object
+	 * @param  int    $tabLineId
+	 * @return void
+	 */
+	private function assignOrphanLinesToTab(&$object, $tabLineId)
+	{
+		$this->reloadLines($object);
+		foreach ((isset($object->lines) ? $object->lines : array()) as $l) {
+			if (Dolitab::isMarker($l)) {
+				continue;
+			}
+			$cur = (int) Dolitab::opt($l, 'dolitab_fk_tab');
+			if ($cur <= 0) {
+				$this->setExtraField((int) $l->id, 'dolitab_fk_tab', (int) $tabLineId);
+			}
+		}
+		$this->reloadLines($object);
+	}
+
+	/**
+	 * Met a jour un extrafield d'une ligne de propale via l'API native.
+	 *
+	 * @param  int    $lineid
+	 * @param  string $key    Nom d'extrafield sans prefixe 'options_'
+	 * @param  mixed  $value
+	 * @return void
+	 */
+	private function setExtraField($lineid, $key, $value)
+	{
+		require_once DOL_DOCUMENT_ROOT.'/comm/propal/class/propal.class.php';
+		$pline = new PropaleLigne($this->db);
+		if ($pline->fetch((int) $lineid) > 0) {
+			$pline->array_options['options_'.$key] = $value;
+			$pline->insertExtraFields();
+		}
 	}
 }

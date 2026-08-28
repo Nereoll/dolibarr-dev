@@ -143,6 +143,8 @@ class modDolitab extends DolibarrModules
 		$extrafields->addExtraField('dolitab_color', 'Dolitab - couleur onglet', 'varchar', 101, 7, 'propaldet', 0, 0, '', '', 1, '', 0);
 		$extrafields->addExtraField('dolitab_collapsed', 'Dolitab - replie', 'boolean', 102, 1, 'propaldet', 0, 0, '', '', 1, '', 0);
 		$extrafields->addExtraField('dolitab_page_break', 'Dolitab - saut de page PDF', 'boolean', 103, 1, 'propaldet', 0, 0, '1', '', 1, '', 0);
+		// Appartenance explicite d'une ligne a un onglet (rowid de la ligne-marqueur 'tab').
+		$extrafields->addExtraField('dolitab_fk_tab', 'Dolitab - onglet de rattachement', 'int', 104, 11, 'propaldet', 0, 0, '', '', 1, '', 0);
 		$extrafields->addExtraField('dolitab_filo', 'Dolitab - affichage inverse', 'boolean', 100, 1, 'propal', 0, 0, '0', '', 1, '', 0);
 
 		return $this->_init($sql, $options);

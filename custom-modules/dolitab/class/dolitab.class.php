@@ -184,6 +184,71 @@ class Dolitab
 	}
 
 	/**
+	 * Liste ordonnee des onglets (marqueurs 'tab') avec leurs metadonnees.
+	 *
+	 * @param  array $lines
+	 * @return array[] [ ['lineid'=>int,'label'=>string,'color'=>string,'pageBreak'=>bool], ... ]
+	 */
+	public static function tabList(array $lines)
+	{
+		$out = array();
+		foreach ($lines as $l) {
+			if (self::isTab($l)) {
+				$out[] = array(
+					'lineid' => (int) (isset($l->id) ? $l->id : 0),
+					'label' => self::label($l),
+					'color' => self::lineColor($l),
+					'pageBreak' => (bool) self::opt($l, 'dolitab_page_break'),
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Resout l'appartenance de chaque ligne a un onglet.
+	 *
+	 * Regle : extrafield dolitab_fk_tab s'il pointe un onglet existant, sinon
+	 * l'onglet courant (dernier marqueur 'tab' rencontre), sinon le premier
+	 * onglet (cas des lignes situees avant tout onglet). Les marqueurs 'tab'
+	 * s'appartiennent a eux-memes.
+	 *
+	 * @param  array $lines
+	 * @return array<int,int> lineid => tabLineId (0 si aucun onglet du tout)
+	 */
+	public static function resolveMembership(array $lines)
+	{
+		$validTabIds = array();
+		foreach ($lines as $l) {
+			if (self::isTab($l)) {
+				$validTabIds[(int) $l->id] = true;
+			}
+		}
+		$firstTabId = 0;
+		foreach ($lines as $l) {
+			if (self::isTab($l)) { $firstTabId = (int) $l->id; break; }
+		}
+
+		$map = array();
+		$current = $firstTabId;
+		foreach ($lines as $l) {
+			$id = (int) (isset($l->id) ? $l->id : 0);
+			if (self::isTab($l)) {
+				$current = $id;
+				$map[$id] = $id;
+				continue;
+			}
+			$explicit = (int) self::opt($l, 'dolitab_fk_tab');
+			if ($explicit > 0 && isset($validTabIds[$explicit])) {
+				$map[$id] = $explicit;
+			} else {
+				$map[$id] = $current;
+			}
+		}
+		return $map;
+	}
+
+	/**
 	 * Arbre onglets / groupes / lignes.
 	 *
 	 * @param  array $lines

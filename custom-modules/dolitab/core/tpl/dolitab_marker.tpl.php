@@ -54,8 +54,9 @@ if ($dtIsTab && $dolitabColor !== '') {
 		<div class="dolitab-marker-inner">
 			<span class="dolitab-marker-title"><?php echo dol_htmlentitiesbr($dtLabel); ?></span>
 			<?php if (!$dtIsTab) { ?>
-				<span class="dolitab-marker-subtotal"><?php echo $langs->trans('DolitabSubtotal'); ?> :
-					<strong><?php echo price($dolitabSubtotalHT); ?></strong></span>
+				<span class="dolitab-marker-subtotal"><?php
+					echo $dolitabSubtotalHT > 0 ? $langs->trans('DolitabSubtotal').' : <strong>'.price($dolitabSubtotalHT).'</strong>' : '';
+				?></span>
 			<?php } ?>
 			<?php if ($dolitabEditable) { ?>
 				<span class="dolitab-marker-actions">

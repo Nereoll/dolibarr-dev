@@ -36,6 +36,8 @@
 
 .dolitab-pill-add { font-weight: bold; padding: 5px 10px; }
 
+.dolitab-hint { margin-left: 8px; font-size: 0.85em; color: #777; font-style: italic; }
+
 .dolitab-filo {
 	margin-left: auto;
 	cursor: pointer;
@@ -106,10 +108,9 @@ tr.dolitab-marker.dolitab-subtitle .dolitab-marker-title {
 	vertical-align: middle;
 }
 
-/* Securite : rien n'est masque tant que le JS n'a pas confirme l'init.
-   (La barre est injectee par le JS, donc absente sans lui ; cette regle
-   couvre le cas d'un rendu partiel.) */
-body:not(.dolitab-active) .dolitab-tabbar { display: none; }
+/* Securite : la barre est injectee par le JS (absente sans lui) et le masquage
+   des lignes se fait par style.display inline pose par selectTab, lequel ne
+   tourne que si des onglets existent. Aucune regle de masquage globale ici. */
 
 /* La colonne des montants (fichehalfright) reste toujours visible :
    l'onglet Infos ne masque que .fichehalfleft. */

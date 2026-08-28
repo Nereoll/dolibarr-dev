@@ -4,137 +4,152 @@ import { JSDOM } from 'jsdom';
 
 const SRC = readFileSync(new URL('../../js/dolitab.js', import.meta.url), 'utf8');
 
-/**
- * Charge dolitab.js dans un DOM jsdom.
- * @param {string} bodyHTML
- * @param {object} cfgOverride
- * @returns {Window}
- */
-function load(bodyHTML, cfgOverride = {}) {
-	const dom = new JSDOM(`<!doctype html><html><body>${bodyHTML}</body></html>`, {
-		runScripts: 'dangerously',
-		url: 'http://localhost/'
-	});
-	dom.window.DOLITAB_CONFIG = Object.assign(
-		{ propalId: 7, filo: 0, palette: ['#111111', '#222222'], defaultColor: '#4F81BD', i18n: {} },
-		cfgOverride
-	);
-	const s = dom.window.document.createElement('script');
-	s.textContent = SRC;
-	dom.window.document.body.appendChild(s);
-	// jsdom laisse readyState='loading' apres construction : on force l'init
-	// (idempotent grace au guard sur .dolitab-tabbar).
-	if (dom.window.Dolitab) dom.window.Dolitab._init();
-	return dom.window;
-}
-
 const marker = (type, id, color, label) =>
 	`<tr class="dolitab-marker dolitab-${type}" data-dolitab-type="${type}" data-lineid="${id}"${color ? ` data-color="${color}"` : ''}>` +
 	`<td colspan="99" class="dolitab-marker-cell"><div class="dolitab-marker-inner">` +
 	`<span class="dolitab-marker-title">${label}</span>` +
 	`<span class="dolitab-marker-actions"><a class="dolitab-act" data-act="rename" data-lineid="${id}">✎</a>` +
-	(type === 'tab' ? `<a class="dolitab-act" data-act="color" data-lineid="${id}">🎨</a><a class="dolitab-act" data-act="left" data-lineid="${id}">◀</a><a class="dolitab-act" data-act="right" data-lineid="${id}">▶</a>` : '') +
+	(type === 'tab' ? `<a class="dolitab-act" data-act="color" data-lineid="${id}">🎨</a>` : '') +
 	`</span></div></td></tr>`;
 
+/*
+ lignes (id -> onglet) :
+   10 = onglet "Prépa"
+   2, 4 -> onglet 10
+   12 = sous-titre (onglet 10)
+   20 = onglet "Pose"
+   6 -> onglet 20
+*/
 const TABLE = `
 <div class="fichecenter"><div class="fichehalfleft" id="hdr">remise / dates</div></div>
+<form name="addproduct"><input type="hidden" name="token" value="tok"></form>
 <table id="tablelines"><tbody>
   <tr class="liste_titre"><td>en-tete</td></tr>
-  ${marker('tab', 1, '#C0504D', 'Prépa')}
-  <tr id="row-2"><td>ligne A</td></tr>
-  ${marker('subtitle', 3, '', 'Lot 1')}
-  <tr id="row-4"><td>ligne B</td></tr>
-  ${marker('tab', 5, '#9BBB59', 'Pose')}
-  <tr id="row-6"><td>ligne C</td></tr>
+  ${marker('tab', 10, '#C0504D', 'Prépa')}
+  <tr id="row-2"><td>A</td><td class="linecolht">100,00</td></tr>
+  ${marker('subtitle', 12, '', 'Lot 1')}
+  <tr id="row-4"><td>B</td><td class="linecolht">50,00</td></tr>
+  ${marker('tab', 20, '#9BBB59', 'Pose')}
+  <tr id="row-6"><td>C</td><td class="linecolht">30,00</td></tr>
 </tbody></table>`;
 
-function rows(w) {
-	return [...w.document.querySelectorAll('#tablelines tbody tr')];
+const CFG = {
+	propalId: 7,
+	filo: 0,
+	palette: ['#111111', '#222222'],
+	defaultColor: '#4F81BD',
+	tabs: [
+		{ lineid: 10, label: 'Prépa', color: '#C0504D', pageBreak: true },
+		{ lineid: 20, label: 'Pose', color: '#9BBB59', pageBreak: true }
+	],
+	membership: { 10: 10, 2: 10, 12: 10, 4: 10, 20: 20, 6: 20 },
+	i18n: {}
+};
+
+function load(bodyHTML = TABLE, cfgOverride = {}) {
+	const dom = new JSDOM(`<!doctype html><html><body>${bodyHTML}</body></html>`, {
+		runScripts: 'dangerously',
+		url: 'http://localhost/'
+	});
+	dom.window.DOLITAB_CONFIG = Object.assign({}, CFG, cfgOverride);
+	const s = dom.window.document.createElement('script');
+	s.textContent = SRC;
+	dom.window.document.body.appendChild(s);
+	if (dom.window.Dolitab) dom.window.Dolitab._init();
+	return dom.window;
 }
 
 describe('Dolitab — fonctions pures', () => {
-	it('activeTabStorageKey depend du devis', () => {
-		const w = load(TABLE);
-		expect(w.Dolitab.activeTabStorageKey(7)).toBe('dolitab:propal:7');
+	it('activeTabStorageKey', () => {
+		expect(load().Dolitab.activeTabStorageKey(7)).toBe('dolitab:propal:7');
 	});
 
 	it('isValidHexColor', () => {
-		const w = load(TABLE);
-		expect(w.Dolitab.isValidHexColor('#4F81BD')).toBe(true);
-		expect(w.Dolitab.isValidHexColor('#fff')).toBe(false);
-		expect(w.Dolitab.isValidHexColor('red')).toBe(false);
-		expect(w.Dolitab.isValidHexColor(null)).toBe(false);
+		const D = load().Dolitab;
+		expect(D.isValidHexColor('#4F81BD')).toBe(true);
+		expect(D.isValidHexColor('#fff')).toBe(false);
+		expect(D.isValidHexColor('red')).toBe(false);
+		expect(D.isValidHexColor(null)).toBe(false);
 	});
 
-	it('tabsFromRows extrait les onglets', () => {
-		const w = load(TABLE);
-		const tabs = w.Dolitab.tabsFromRows(rows(w));
-		expect(tabs.map(x => x.lineid)).toEqual([1, 5]);
-		expect(tabs[0].label).toBe('Prépa');
-		expect(tabs[0].color).toBe('#C0504D');
+	it('rowLineId lit row-N et data-lineid', () => {
+		const w = load();
+		expect(w.Dolitab.rowLineId(w.document.getElementById('row-2'))).toBe(2);
+		expect(w.Dolitab.rowLineId(w.document.querySelector('tr.dolitab-marker[data-lineid="10"]'))).toBe(10);
 	});
 
-	it('classifyRows associe chaque ligne a son onglet', () => {
-		const w = load(TABLE);
-		const c = w.Dolitab.classifyRows(rows(w));
-		const byId = Object.fromEntries(c.filter(x => x.el.id).map(x => [x.el.id, x.tabId]));
-		expect(byId['row-2']).toBe(1);
-		expect(byId['row-4']).toBe(1);
-		expect(byId['row-6']).toBe(5);
-	});
-
-	it('reverseWithin inverse l ordre DOM des lignes fournies', () => {
-		const w = load(TABLE);
-		const tb = w.document.querySelector('#tablelines tbody');
-		const a = w.document.getElementById('row-2');
-		const b = w.document.getElementById('row-4');
-		w.Dolitab.reverseWithin(tb, [a, b]);
-		const order = [...tb.children].map(x => x.id).filter(Boolean);
-		expect(order.indexOf('row-4')).toBeLessThan(order.indexOf('row-2'));
+	it('tabOf resout via la map membership', () => {
+		const D = load().Dolitab;
+		expect(D.tabOf(4, CFG.membership)).toBe(10);
+		expect(D.tabOf(6, CFG.membership)).toBe(20);
+		expect(D.tabOf(999, CFG.membership)).toBe(0);
 	});
 });
 
 describe('Dolitab — comportement', () => {
-	it('construit une barre et filtre le premier onglet par defaut', () => {
-		const w = load(TABLE);
+	it('construit la barre et filtre le 1er onglet', () => {
+		const w = load();
 		expect(w.document.body.classList.contains('dolitab-active')).toBe(true);
-		expect(w.document.querySelectorAll('.dolitab-tabbar .dolitab-pill:not(.dolitab-pill-add)').length).toBe(3); // Infos + 2 onglets
+		expect(w.document.querySelectorAll('.dolitab-pill:not(.dolitab-pill-add)').length).toBe(3); // Infos + 2
 		expect(w.document.getElementById('row-2').style.display).not.toBe('none');
-		expect(w.document.getElementById('row-6').style.display).toBe('none');
-		// l en-tete natif est masque hors onglet Infos
+		expect(w.document.getElementById('row-4').style.display).not.toBe('none'); // meme onglet
+		expect(w.document.getElementById('row-6').style.display).toBe('none');     // autre onglet
 		expect(w.document.getElementById('hdr').style.display).toBe('none');
 	});
 
-	it('cliquer un autre onglet change le filtre', () => {
-		const w = load(TABLE);
-		const pillPose = [...w.document.querySelectorAll('.dolitab-pill')].find(p => p.getAttribute('data-tab') === '5');
-		pillPose.click();
+	it('changer d onglet applique la map', () => {
+		const w = load();
+		[...w.document.querySelectorAll('.dolitab-pill')].find(p => p.getAttribute('data-tab') === '20').click();
 		expect(w.document.getElementById('row-6').style.display).not.toBe('none');
 		expect(w.document.getElementById('row-2').style.display).toBe('none');
 	});
 
-	it('onglet Infos affiche l en-tete et masque le tableau', () => {
-		const w = load(TABLE);
-		const pillInfos = w.document.querySelector('.dolitab-pill[data-tab="infos"]');
-		pillInfos.click();
+	it('les lignes sans id (formulaire d ajout) restent visibles sur un onglet', () => {
+		const w = load(TABLE.replace('</tbody>', '<tr id="addlineform"><td>CKEditor + AJOUTER</td></tr></tbody>'));
+		// row #addlineform n a pas le format row-N -> rowLineId=0 -> visible
+		expect(w.document.getElementById('addlineform').style.display).not.toBe('none');
+	});
+
+	it('la bande de l onglet actif remonte apres la ligne d en-tete', () => {
+		const w = load();
+		const tbody = w.document.querySelector('#tablelines tbody');
+		const trs = [...tbody.children].filter(el => el.tagName === 'TR');
+		const idxHeader = trs.findIndex(r => r.classList.contains('liste_titre'));
+		const idxMarker = trs.findIndex(r => r.getAttribute('data-lineid') === '10');
+		expect(idxMarker).toBe(idxHeader + 1);
+	});
+
+	it('onglet Infos : en-tete visible, tableau masque', () => {
+		const w = load();
+		w.document.querySelector('.dolitab-pill[data-tab="infos"]').click();
 		expect(w.document.getElementById('hdr').style.display).not.toBe('none');
 		expect(w.document.getElementById('tablelines').style.display).toBe('none');
 	});
 
-	it('sans onglet : pas de barre, ecran standard', () => {
-		const w = load(`<table id="tablelines"><tbody><tr id="row-1"><td>x</td></tr></tbody></table>`);
-		expect(w.document.querySelector('.dolitab-tabbar')).toBeNull();
+	it('sans onglet : barre reduite avec + Onglet, aucun masquage', () => {
+		const w = load(`<table id="tablelines"><tbody><tr id="row-1"><td>x</td></tr></tbody></table>`, { tabs: [], membership: {} });
+		expect(w.document.querySelector('.dolitab-tabbar')).not.toBeNull();
+		expect(w.document.querySelector('.dolitab-pill[data-tab="addtab"]')).not.toBeNull();
+		expect(w.document.querySelector('.dolitab-pill[data-tab="infos"]')).toBeNull();
 		expect(w.document.body.classList.contains('dolitab-active')).toBe(false);
+		expect(w.document.getElementById('row-1').style.display).not.toBe('none');
+	});
+
+	it('sans onglet : + Onglet poste quand meme dolitab_addtab', () => {
+		const w = load(`<table id="tablelines"><tbody><tr id="row-1"><td>x</td></tr></tbody></table>`, { tabs: [], membership: {} });
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.prompt = () => 'Premier onglet';
+		w.document.querySelector('.dolitab-pill[data-tab="addtab"]').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_addtab');
+		expect(data.dolitab_label).toBe('Premier onglet');
 	});
 
 	it('onglet actif restaure depuis localStorage', () => {
-		// DOM avec localStorage pre-alimente AVANT le chargement de dolitab.js
-		const dom = new JSDOM(`<!doctype html><html><body>${TABLE}</body></html>`, {
-			runScripts: 'dangerously',
-			url: 'http://localhost/'
-		});
-		dom.window.DOLITAB_CONFIG = { propalId: 7, filo: 0, palette: [], defaultColor: '#4F81BD', i18n: {} };
-		dom.window.localStorage.setItem('dolitab:propal:7', '5');
+		const dom = new JSDOM(`<!doctype html><html><body>${TABLE}</body></html>`, { runScripts: 'dangerously', url: 'http://localhost/' });
+		dom.window.DOLITAB_CONFIG = Object.assign({}, CFG);
+		dom.window.localStorage.setItem('dolitab:propal:7', '20');
 		const s = dom.window.document.createElement('script');
 		s.textContent = SRC;
 		dom.window.document.body.appendChild(s);
@@ -143,14 +158,50 @@ describe('Dolitab — comportement', () => {
 		expect(dom.window.document.getElementById('row-2').style.display).toBe('none');
 	});
 
-	it('FILO on : lignes produit du bloc actif inversees', () => {
-		const w = load(`
-<table id="tablelines"><tbody>
-  <tr class="dolitab-marker" data-dolitab-type="tab" data-lineid="1"><td>T</td></tr>
-  <tr id="row-2"><td>A</td></tr>
-  <tr id="row-3"><td>B</td></tr>
-  <tr id="row-4"><td>C</td></tr>
-</tbody></table>`, { filo: 1 });
+	it('selection d onglet renseigne options_dolitab_fk_tab dans le form d ajout', () => {
+		const w = load();
+		const inp = w.document.querySelector('form[name="addproduct"] input[name="options_dolitab_fk_tab"]');
+		expect(inp).not.toBeNull();
+		expect(inp.value).toBe('10');
+	});
+
+	it('le + Onglet demande un nom et poste dolitab_addtab', () => {
+		const w = load();
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.prompt = () => 'Chantier B';
+		w.document.querySelector('.dolitab-pill[data-tab="addtab"]').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_addtab');
+		expect(data.dolitab_label).toBe('Chantier B');
+	});
+
+	it('le + Sous-titre poste dolitab_addsubtitle avec l onglet actif', () => {
+		const w = load();
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.prompt = () => 'Lot 2';
+		w.document.querySelector('.dolitab-pill[data-tab="addsub"]').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_addsubtitle');
+		expect(data.dolitab_label).toBe('Lot 2');
+		expect(data.dolitab_target_tab).toBe('10');
+	});
+
+	it('renommer un marqueur poste dolitab_renamemarker', () => {
+		const w = load();
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.prompt = () => 'Préparation';
+		w.document.querySelector('tr.dolitab-marker[data-lineid="10"] .dolitab-act[data-act="rename"]').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_renamemarker');
+		expect(data.lineid).toBe('10');
+		expect(data.dolitab_label).toBe('Préparation');
+	});
+
+	it('FILO on : lignes du bloc actif inversees', () => {
+		const w = load(TABLE, { filo: 1 });
 		const tb = w.document.querySelector('#tablelines tbody');
 		const ids = [...tb.querySelectorAll('tr')].map(r => r.id).filter(Boolean);
 		expect(ids.indexOf('row-4')).toBeLessThan(ids.indexOf('row-2'));
