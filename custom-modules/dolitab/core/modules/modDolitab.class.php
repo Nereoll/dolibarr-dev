@@ -133,6 +133,18 @@ class modDolitab extends DolibarrModules
 
 		$this->_load_tables('/dolitab/sql/'); // no-op tant que sql/ est vide
 
+		include_once DOL_DOCUMENT_ROOT.'/core/class/extrafields.class.php';
+		$extrafields = new ExtraFields($this->db);
+
+		// addExtraField($attrname, $label, $type, $pos, $size, $elementtype, $unique, $required,
+		//               $default_value, $param, $alwayseditable, $perms, $list)
+		// $list = 0 : le champ n'apparait jamais dans les colonnes de listes.
+		$extrafields->addExtraField('dolitab_type', 'Dolitab - type de marqueur', 'varchar', 100, 10, 'propaldet', 0, 0, '', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_color', 'Dolitab - couleur onglet', 'varchar', 101, 7, 'propaldet', 0, 0, '', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_collapsed', 'Dolitab - replie', 'boolean', 102, 1, 'propaldet', 0, 0, '', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_page_break', 'Dolitab - saut de page PDF', 'boolean', 103, 1, 'propaldet', 0, 0, '1', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_filo', 'Dolitab - affichage inverse', 'boolean', 100, 1, 'propal', 0, 0, '0', '', 1, '', 0);
+
 		return $this->_init($sql, $options);
 	}
 
