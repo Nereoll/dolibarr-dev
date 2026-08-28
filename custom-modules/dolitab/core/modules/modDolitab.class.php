@@ -1,0 +1,151 @@
+<?php
+/* Copyright (C) 2026
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ *  \file       custom/dolitab/core/modules/modDolitab.class.php
+ *  \ingroup    dolitab
+ *  \brief      Descripteur et activation du module dolitab (onglets de devis)
+ */
+include_once DOL_DOCUMENT_ROOT.'/core/modules/DolibarrModules.class.php';
+
+// The class name must start with a lowercase "mod" for Dolibarr to load it.
+// @codingStandardsIgnoreStart
+/**
+ *  Description et activation du module dolitab
+ */
+class modDolitab extends DolibarrModules
+{
+	// @codingStandardsIgnoreEnd
+	/**
+	 * Constructeur. Definit les noms, constantes, repertoires, permissions.
+	 *
+	 * @param DoliDB $db Handler de base de donnees
+	 */
+	public function __construct($db)
+	{
+		global $conf, $langs;
+
+		$this->db = $db;
+
+		// Id du module (doit etre unique).
+		// TODO Reserver un id sur https://wiki.dolibarr.org/index.php/List_of_modules_id
+		$this->numero = 500110;
+		$this->rights_class = 'dolitab';
+
+		// Famille : 'crm','financial','hr','projects','products','ecm','technic','interface','other'
+		$this->family = "crm";
+		$this->module_position = 500;
+
+		$this->name = preg_replace('/^mod/i', '', get_class($this));
+		$this->description = "Onglets de devis";
+		$this->descriptionlong = "Remplace les titres de devis par des onglets filtrants colores, avec un onglet Infos et un affichage inverse.";
+
+		$this->editor_name = '';
+		$this->editor_url = '';
+
+		$this->version = '1.0.0';
+		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
+		$this->picto = 'dolitab@dolitab';
+
+		// Parties du module (triggers, hooks, css, js, ...)
+		$this->module_parts = array(
+			'triggers' => 0,
+			'login' => 0,
+			'substitutions' => 0,
+			'menus' => 0,
+			'theme' => 0,
+			'tpl' => 0,
+			'barcode' => 0,
+			'models' => 0,
+			'css' => array(),
+			'js' => array(),
+			// Contextes de hook geres par le module (chargement JS/CSS via addHtmlHeader dans ce contexte)
+			'hooks' => array('propalcard'),
+		);
+
+		// Repertoires de donnees a creer a l'activation
+		$this->dirs = array();
+
+		// Pages de configuration
+		$this->config_page_url = array("setup.php@dolitab");
+
+		// Dependances
+		$this->hidden = false;
+		$this->depends = array('modPropale');
+		$this->requiredby = array();
+		$this->conflictwith = array();
+		$this->phpmin = array(7, 4);
+		$this->need_dolibarr_version = array(18, 0);
+		$this->langfiles = array("dolitab@dolitab");
+
+		// Constantes de configuration
+		// array(nom, type, valeur, note, visible, entite, deleteonunload)
+		$this->const = array(
+			array('DOLITAB_PALETTE', 'chaine', '#4F81BD,#C0504D,#9BBB59,#8064A2,#4BACC6,#F79646,#2C3E50,#95A5A6,#27AE60,#E74C3C', 'Palette de couleurs proposees pour les onglets', 0, 'current', 1),
+			array('DOLITAB_DEFAULT_COLOR', 'chaine', '#4F81BD', 'Couleur par defaut d un onglet', 0, 'current', 1),
+			array('DOLITAB_FILO_DEFAULT', 'chaine', '0', 'Inversion FILO activee par defaut sur un nouveau devis', 0, 'current', 1),
+			array('DOLITAB_PAGEBREAK_DEFAULT', 'chaine', '1', 'Saut de page PDF par defaut pour un nouvel onglet', 0, 'current', 1),
+		);
+
+		$this->tabs = array();
+		$this->dictionaries = array();
+		$this->boxes = array();
+		$this->cronjobs = array();
+
+		// Permissions
+		$this->rights = array();
+		$r = 0;
+		$this->rights[$r][0] = 5001101;
+		$this->rights[$r][1] = 'Gerer les onglets et sous-titres de devis';
+		$this->rights[$r][2] = 'w';
+		$this->rights[$r][3] = 0;
+		$this->rights[$r][4] = 'creer';
+		$this->rights[$r][5] = '';
+
+		// Menus
+		$this->menu = array();
+	}
+
+	/**
+	 * Fonction appelee a l'activation du module.
+	 * Cree les extrafields dolitab_* utilises pour marquer les lignes.
+	 *
+	 * @param  string $options Options d'activation ('', 'noboxes')
+	 * @return int             1 si OK, 0 si KO
+	 */
+	public function init($options = '')
+	{
+		$sql = array();
+
+		$this->_load_tables('/dolitab/sql/'); // no-op tant que sql/ est vide
+
+		return $this->_init($sql, $options);
+	}
+
+	/**
+	 * Fonction appelee a la desactivation du module.
+	 * Supprime les extrafields dolitab_*.
+	 *
+	 * @param  string $options Options ('', 'noboxes')
+	 * @return int             1 si OK, 0 si KO
+	 */
+	public function remove($options = '')
+	{
+		$sql = array();
+		return $this->_remove($sql, $options);
+	}
+}
