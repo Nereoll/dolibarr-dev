@@ -45,6 +45,41 @@
 	border-bottom-color: #bbb;
 }
 
+/* Onglet = pastille + outils */
+.dolitab-tab { display: inline-flex; align-items: stretch; --dolitab-color: #bbb; }
+.dolitab-tab .dolitab-pill { border-radius: 6px 6px 0 0; }
+.dolitab-tab.active .dolitab-pill { border-radius: 6px 0 0 0; }
+
+.dolitab-tabtools {
+	display: none;
+	align-items: center;
+	gap: 1px;
+	padding: 0 4px;
+	background: var(--dolitab-color, #4F81BD);
+	border: 1px solid var(--dolitab-color, #4F81BD);
+	border-bottom: 3px solid var(--dolitab-color, #4F81BD);
+	border-left: none;
+	border-radius: 0 6px 0 0;
+}
+.dolitab-tab.active .dolitab-tabtools { display: inline-flex; }
+
+.dolitab-tabtools .dolitab-act {
+	cursor: pointer;
+	border: 0;
+	background: transparent;
+	color: #fff;
+	font-size: 0.95em;
+	line-height: 1;
+	padding: 4px 5px;
+	border-radius: 3px;
+	opacity: 0.85;
+}
+.dolitab-tabtools .dolitab-act:hover { opacity: 1; background: rgba(255, 255, 255, 0.2); }
+.dolitab-tabtools .dolitab-act.dolitab-pagebreak.on { background: rgba(255, 255, 255, 0.35); opacity: 1; }
+
+/* actions en ligne sur les bandes de sous-titre */
+.dolitab-marker-actions .dolitab-act { border: 0; background: transparent; cursor: pointer; padding: 0 3px; }
+
 .dolitab-hint { margin-left: 8px; font-size: 0.85em; color: #777; font-style: italic; }
 
 .dolitab-filo {

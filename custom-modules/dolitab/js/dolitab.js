@@ -107,6 +107,40 @@
 		return b;
 	}
 
+	function toolBtn(act, lineid, glyph, title, extraClass) {
+		var a = document.createElement('button');
+		a.type = 'button';
+		a.className = 'dolitab-act' + (extraClass ? ' ' + extraClass : '');
+		a.setAttribute('data-act', act);
+		a.setAttribute('data-lineid', lineid);
+		a.title = title;
+		a.textContent = glyph;
+		return a;
+	}
+
+	/* Onglet = pastille + mini-barre d'outils (visible quand l'onglet est actif). */
+	function tabItem(tab) {
+		var wrap = document.createElement('span');
+		wrap.className = 'dolitab-tab';
+		wrap.setAttribute('data-tab', String(tab.lineid));
+		if (isValidHexColor(tab.color)) wrap.style.setProperty('--dolitab-color', tab.color);
+
+		wrap.appendChild(pill(tab.label || t('newtab', 'Onglet'), String(tab.lineid), tab.color));
+
+		var tools = document.createElement('span');
+		tools.className = 'dolitab-tabtools';
+		tools.appendChild(toolBtn('rename', tab.lineid, '✎', t('rename', 'Renommer')));
+		tools.appendChild(toolBtn('color', tab.lineid, '🎨', t('color', 'Couleur')));
+		tools.appendChild(toolBtn('pagebreak', tab.lineid, '✂', t('pagebreak', 'Saut de page PDF'),
+			'dolitab-pagebreak' + (tab.pageBreak ? ' on' : '')));
+		tools.appendChild(toolBtn('left', tab.lineid, '◀', t('moveleft', 'Deplacer a gauche')));
+		tools.appendChild(toolBtn('right', tab.lineid, '▶', t('moveright', 'Deplacer a droite')));
+		tools.appendChild(toolBtn('delete', tab.lineid, '🗑', t('deletetab', 'Supprimer l\'onglet')));
+		wrap.appendChild(tools);
+
+		return wrap;
+	}
+
 	function buildTabBar() {
 		var hasTabs = CFG.tabs.length > 0;
 		var bar = document.createElement('div');
@@ -114,9 +148,7 @@
 
 		if (hasTabs) {
 			bar.appendChild(pill('★ ' + t('infos', 'Infos'), INFOS, ''));
-			CFG.tabs.forEach(function (tab) {
-				bar.appendChild(pill(tab.label || t('newtab', 'Onglet'), String(tab.lineid), tab.color));
-			});
+			CFG.tabs.forEach(function (tab) { bar.appendChild(tabItem(tab)); });
 		}
 
 		var addTabBtn = pill('+ ' + t('tab', 'Onglet'), 'addtab', '');
@@ -186,6 +218,10 @@
 		[].forEach.call(document.querySelectorAll('.dolitab-pill'), function (p) {
 			p.classList.toggle('active', p.getAttribute('data-tab') === String(tabId));
 		});
+		[].forEach.call(document.querySelectorAll('.dolitab-tab'), function (w) {
+			w.classList.toggle('active', w.getAttribute('data-tab') === String(tabId));
+		});
+		closeColorPopover();
 
 		if (!isInfos) {
 			safeSet(activeTabStorageKey(CFG.propalId), String(tabId));
@@ -342,10 +378,31 @@
 		setTimeout(function () { document.addEventListener('click', outsideColorClose, true); }, 0);
 	}
 
+	function handleAct(act, lineid, anchor) {
+		switch (act) {
+			case 'rename': return renameMarker(lineid);
+			case 'color': return openColorPopover(lineid, anchor);
+			case 'left': return postAction({ action: 'dolitab_movetab', lineid: lineid, direction: -1 });
+			case 'right': return postAction({ action: 'dolitab_movetab', lineid: lineid, direction: 1 });
+			case 'delete': return postAction({ action: 'dolitab_ask_delete', lineid: lineid });
+			case 'delmarker': return postAction({ action: 'dolitab_delmarker', lineid: lineid });
+			case 'pagebreak': {
+				var on = anchor.classList.contains('on');
+				return postAction({ action: 'dolitab_setpagebreak', lineid: lineid, value: on ? 0 : 1 });
+			}
+		}
+	}
+
 	function wireActions() {
 		var bar = document.querySelector('.dolitab-tabbar');
 		if (bar) {
 			bar.addEventListener('click', function (e) {
+				var act = e.target.closest && e.target.closest('.dolitab-act');
+				if (act) {
+					e.preventDefault();
+					e.stopPropagation();
+					return handleAct(act.getAttribute('data-act'), act.getAttribute('data-lineid'), act);
+				}
 				var p = e.target.closest && e.target.closest('.dolitab-pill');
 				if (p) {
 					e.preventDefault();
@@ -361,25 +418,13 @@
 			});
 		}
 
+		// Bandes de sous-titres dans le tableau : rename / delete restent en ligne.
 		if (STATE.table) {
 			STATE.table.addEventListener('click', function (e) {
 				var a = e.target.closest && e.target.closest('.dolitab-act');
 				if (!a) return;
 				e.preventDefault();
-				var lineid = a.getAttribute('data-lineid');
-				switch (a.getAttribute('data-act')) {
-					case 'rename': return renameMarker(lineid);
-					case 'color': return openColorPopover(lineid, a);
-					case 'left': return postAction({ action: 'dolitab_movetab', lineid: lineid, direction: -1 });
-					case 'right': return postAction({ action: 'dolitab_movetab', lineid: lineid, direction: 1 });
-					case 'delete': return postAction({ action: 'dolitab_ask_delete', lineid: lineid });
-				}
-			});
-			STATE.table.addEventListener('change', function (e) {
-				var cb = e.target;
-				if (cb && cb.classList && cb.classList.contains('dolitab-pagebreak')) {
-					postAction({ action: 'dolitab_setpagebreak', lineid: cb.getAttribute('data-lineid'), value: cb.checked ? 1 : 0 });
-				}
+				handleAct(a.getAttribute('data-act'), a.getAttribute('data-lineid'), a);
 			});
 		}
 	}

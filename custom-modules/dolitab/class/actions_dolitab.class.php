@@ -122,6 +122,12 @@ class ActionsDolitab
 				'renameprompt' => $langs->transnoentitiesnoconv('DolitabRenamePrompt'),
 				'customcolor' => $langs->transnoentitiesnoconv('DolitabCustomColor'),
 				'nohint' => $langs->transnoentitiesnoconv('DolitabNoTabHint'),
+				'rename' => $langs->transnoentitiesnoconv('DolitabRenameTab'),
+				'color' => $langs->transnoentitiesnoconv('DolitabTabColor'),
+				'pagebreak' => $langs->transnoentitiesnoconv('DolitabPageBreak'),
+				'moveleft' => $langs->transnoentitiesnoconv('DolitabMoveTabLeft'),
+				'moveright' => $langs->transnoentitiesnoconv('DolitabMoveTabRight'),
+				'deletetab' => $langs->transnoentitiesnoconv('DolitabDeleteTab'),
 			),
 		);
 
@@ -219,7 +225,7 @@ class ActionsDolitab
 			return 0;
 		}
 
-		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_renamemarker', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_togglefilo');
+		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_renamemarker', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_togglefilo', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
 		if (!in_array($action, $handled, true)) {
 			return 0;
 		}
@@ -317,7 +323,145 @@ class ActionsDolitab
 			return 1;
 		}
 
+		if ($action === 'dolitab_delmarker') {
+			$lineid = GETPOSTINT('lineid');
+			$line = $this->findLine($object, $lineid);
+			if ($line && Dolitab::isSubtitle($line)) {
+				$this->deleteLine($object, $lineid);
+				$this->reloadLines($object);
+				setEventMessages($langs->trans('RecordSaved'), null);
+			}
+			$action = '';
+			return 1;
+		}
+
+		if ($action === 'dolitab_movetab') {
+			$lineid = GETPOSTINT('lineid');
+			$dir = GETPOSTINT('direction') < 0 ? -1 : 1;
+			$this->reloadLines($object);
+			$tabs = Dolitab::tabList(isset($object->lines) ? $object->lines : array());
+			$idx = -1;
+			foreach ($tabs as $i => $tb) {
+				if ((int) $tb['lineid'] === $lineid) { $idx = $i; break; }
+			}
+			$other = $idx + $dir;
+			if ($idx >= 0 && isset($tabs[$other])) {
+				$otherId = (int) $tabs[$other]['lineid'];
+				$rangA = $this->lineRang($lineid);
+				$rangB = $this->lineRang($otherId);
+				$this->db->query('UPDATE '.MAIN_DB_PREFIX.'propaldet SET rang='.((int) $rangB).' WHERE rowid='.$lineid);
+				$this->db->query('UPDATE '.MAIN_DB_PREFIX.'propaldet SET rang='.((int) $rangA).' WHERE rowid='.$otherId);
+				$this->reloadLines($object);
+				setEventMessages($langs->trans('RecordSaved'), null);
+			}
+			$action = '';
+			return 1;
+		}
+
+		if ($action === 'dolitab_delete' && GETPOST('confirm') === 'yes') {
+			$lineid = GETPOSTINT('lineid');
+			$mode = GETPOST('dolitab_delmode', 'alpha') === 'delete' ? 'delete' : 'move';
+			$this->reloadLines($object);
+			$lines = isset($object->lines) ? $object->lines : array();
+			$tabline = $this->findLine($object, $lineid);
+			if (!$tabline || !Dolitab::isTab($tabline)) {
+				$action = '';
+				return 1;
+			}
+
+			// Onglet de repli : le precedent, sinon le suivant.
+			$tabs = Dolitab::tabList($lines);
+			$fallback = 0;
+			foreach ($tabs as $i => $tb) {
+				if ((int) $tb['lineid'] === $lineid) {
+					if ($i > 0) {
+						$fallback = (int) $tabs[$i - 1]['lineid'];
+					} elseif (isset($tabs[$i + 1])) {
+						$fallback = (int) $tabs[$i + 1]['lineid'];
+					}
+					break;
+				}
+			}
+
+			$membership = Dolitab::resolveMembership($lines);
+			foreach ($lines as $l) {
+				$id = (int) $l->id;
+				if ($id === $lineid) {
+					continue;
+				}
+				if ((int) (isset($membership[$id]) ? $membership[$id] : 0) !== $lineid) {
+					continue;
+				}
+				if ($mode === 'delete') {
+					$this->deleteLine($object, $id);
+				} elseif ($fallback > 0) {
+					$this->setExtraField($id, 'dolitab_fk_tab', $fallback);
+				} else {
+					// plus aucun onglet : on detache
+					$this->setExtraField($id, 'dolitab_fk_tab', '');
+				}
+			}
+			$this->deleteLine($object, $lineid);
+			$this->reloadLines($object);
+			setEventMessages($langs->trans('RecordSaved'), null);
+			$action = '';
+			return 1;
+		}
+
 		return 0;
+	}
+
+	/**
+	 * Hook formConfirm : boite de confirmation de suppression d'onglet.
+	 *
+	 * @param  array        $parameters
+	 * @param  CommonObject $object
+	 * @param  string       $action
+	 * @param  HookManager  $hookmanager
+	 * @return int
+	 */
+	public function formConfirm($parameters, &$object, &$action, $hookmanager)
+	{
+		global $langs;
+
+		if ($action !== 'dolitab_ask_delete') {
+			return 0;
+		}
+		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
+			return 0;
+		}
+
+		$langs->load('dolitab@dolitab');
+		require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
+		$form = new Form($this->db);
+
+		$lineid = GETPOSTINT('lineid');
+		$formquestion = array(
+			array(
+				'type' => 'select',
+				'name' => 'dolitab_delmode',
+				'label' => $langs->trans('DolitabConfirmDeleteTab'),
+				'values' => array(
+					'move' => $langs->trans('DolitabDeleteTabMoveLines'),
+					'delete' => $langs->trans('DolitabDeleteTabDeleteLines'),
+				),
+				'default' => 'move',
+			),
+			array('type' => 'hidden', 'name' => 'lineid', 'value' => $lineid),
+		);
+
+		$this->resprints = $form->formconfirm(
+			$_SERVER['PHP_SELF'].'?id='.((int) $object->id),
+			$langs->trans('DolitabDeleteTab'),
+			$langs->trans('DolitabConfirmDeleteTab'),
+			'dolitab_delete',
+			$formquestion,
+			'yes',
+			1,
+			250,
+			500
+		);
+		return 1;
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -436,6 +580,37 @@ class ActionsDolitab
 			}
 		}
 		$this->reloadLines($object);
+	}
+
+	/**
+	 * @param  int $lineid
+	 * @return int rang de la ligne (0 si introuvable)
+	 */
+	private function lineRang($lineid)
+	{
+		$r = $this->db->query('SELECT rang FROM '.MAIN_DB_PREFIX.'propaldet WHERE rowid='.((int) $lineid));
+		$o = $r ? $this->db->fetch_object($r) : null;
+		return $o ? (int) $o->rang : 0;
+	}
+
+	/**
+	 * Supprime une ligne de propale (nom de methode variable selon version).
+	 *
+	 * @param  Propal $object
+	 * @param  int    $lineid
+	 * @return void
+	 */
+	private function deleteLine(&$object, $lineid)
+	{
+		global $user;
+		if (method_exists($object, 'deleteLine')) {
+			$object->deleteLine((int) $lineid);
+		} elseif (method_exists($object, 'deleteline')) {
+			$object->deleteline((int) $lineid, $user);
+		} else {
+			$this->db->query('DELETE FROM '.MAIN_DB_PREFIX.'propaldet WHERE rowid='.((int) $lineid));
+			$this->db->query('DELETE FROM '.MAIN_DB_PREFIX.'propaldet_extrafields WHERE fk_object='.((int) $lineid));
+		}
 	}
 
 	/**

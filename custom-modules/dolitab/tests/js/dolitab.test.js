@@ -4,13 +4,21 @@ import { JSDOM } from 'jsdom';
 
 const SRC = readFileSync(new URL('../../js/dolitab.js', import.meta.url), 'utf8');
 
+// Bande dans le tableau : libelle seul pour un onglet ; rename + delmarker pour un sous-titre.
 const marker = (type, id, color, label) =>
 	`<tr class="dolitab-marker dolitab-${type}" data-dolitab-type="${type}" data-lineid="${id}"${color ? ` data-color="${color}"` : ''}>` +
 	`<td colspan="99" class="dolitab-marker-cell"><div class="dolitab-marker-inner">` +
 	`<span class="dolitab-marker-title">${label}</span>` +
-	`<span class="dolitab-marker-actions"><a class="dolitab-act" data-act="rename" data-lineid="${id}">✎</a>` +
-	(type === 'tab' ? `<a class="dolitab-act" data-act="color" data-lineid="${id}">🎨</a>` : '') +
-	`</span></div></td></tr>`;
+	(type === 'subtitle'
+		? `<span class="dolitab-marker-actions">` +
+		  `<a class="dolitab-act" data-act="rename" data-lineid="${id}">✎</a>` +
+		  `<a class="dolitab-act" data-act="delmarker" data-lineid="${id}">🗑</a></span>`
+		: '') +
+	`</div></td></tr>`;
+
+/** Bouton d'outil d'un onglet dans la barre (visible seulement si l'onglet est actif). */
+const tabTool = (w, tabId, act) =>
+	w.document.querySelector(`.dolitab-tab[data-tab="${tabId}"] .dolitab-tabtools .dolitab-act[data-act="${act}"]`);
 
 /*
  lignes (id -> onglet) :
@@ -188,23 +196,71 @@ describe('Dolitab — comportement', () => {
 		expect(data.dolitab_target_tab).toBe('10');
 	});
 
-	it('renommer un marqueur poste dolitab_renamemarker', () => {
+	it('les outils sont dans la pastille de l onglet actif, pas dans le tableau', () => {
+		const w = load();
+		expect(w.document.querySelector('#tablelines .dolitab-marker.dolitab-tab .dolitab-act')).toBeNull();
+		expect(tabTool(w, 10, 'rename')).not.toBeNull();
+		expect(tabTool(w, 20, 'rename')).not.toBeNull();
+	});
+
+	it('renommer un onglet depuis sa pastille poste dolitab_renamemarker', () => {
 		const w = load();
 		let submitted = null;
 		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
 		w.prompt = () => 'Préparation';
-		w.document.querySelector('tr.dolitab-marker[data-lineid="10"] .dolitab-act[data-act="rename"]').click();
+		tabTool(w, 10, 'rename').click();
 		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
 		expect(data.action).toBe('dolitab_renamemarker');
 		expect(data.lineid).toBe('10');
 		expect(data.dolitab_label).toBe('Préparation');
 	});
 
+	it('les fleches d onglet postent dolitab_movetab avec la direction', () => {
+		const w = load();
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		tabTool(w, 10, 'right').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_movetab');
+		expect(data.lineid).toBe('10');
+		expect(data.direction).toBe('1');
+	});
+
+	it('la corbeille d onglet poste dolitab_ask_delete', () => {
+		const w = load();
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		tabTool(w, 10, 'delete').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_ask_delete');
+		expect(data.lineid).toBe('10');
+	});
+
+	it('le saut de page bascule via la pastille', () => {
+		const w = load();
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		tabTool(w, 10, 'pagebreak').click(); // pageBreak:true dans le CFG -> on demande 0
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_setpagebreak');
+		expect(data.value).toBe('0');
+	});
+
+	it('supprimer un sous-titre depuis sa bande poste dolitab_delmarker', () => {
+		const w = load();
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.document.querySelector('tr.dolitab-marker[data-lineid="12"] .dolitab-act[data-act="delmarker"]').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_delmarker');
+		expect(data.lineid).toBe('12');
+	});
+
 	it('le popover couleur : pastilles palette + input color, POST dolitab_setcolor', () => {
 		const w = load();
 		let submitted = null;
 		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
-		w.document.querySelector('tr.dolitab-marker[data-lineid="10"] .dolitab-act[data-act="color"]').click();
+		tabTool(w, 10, 'color').click();
 		const pop = w.document.querySelector('.dolitab-colorpop');
 		expect(pop).not.toBeNull();
 		expect(pop.querySelectorAll('.dolitab-swatch').length).toBe(2); // palette du CFG

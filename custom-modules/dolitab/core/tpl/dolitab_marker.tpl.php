@@ -58,23 +58,12 @@ if ($dtIsTab && $dolitabColor !== '') {
 					echo $dolitabSubtotalHT > 0 ? $langs->trans('DolitabSubtotal').' : <strong>'.price($dolitabSubtotalHT).'</strong>' : '';
 				?></span>
 			<?php } ?>
-			<?php if ($dolitabEditable) { ?>
+			<?php if ($dolitabEditable && !$dtIsTab) { /* Onglet : controles dans la barre. Sous-titre : en ligne. */ ?>
 				<span class="dolitab-marker-actions">
 					<a href="#" class="dolitab-act" data-act="rename" data-lineid="<?php echo $dtId; ?>"
 						title="<?php echo dol_escape_htmltag($langs->trans('DolitabRenameTab')); ?>"><?php echo img_edit(); ?></a>
-					<?php if ($dtIsTab) { ?>
-						<a href="#" class="dolitab-act" data-act="color" data-lineid="<?php echo $dtId; ?>"
-							title="<?php echo dol_escape_htmltag($langs->trans('DolitabTabColor')); ?>">&#127912;</a>
-						<label class="dolitab-pagebreak-toggle" title="<?php echo dol_escape_htmltag($langs->trans('DolitabPageBreak')); ?>">
-							<input type="checkbox" class="dolitab-pagebreak" data-lineid="<?php echo $dtId; ?>"<?php echo $dolitabPageBreak ? ' checked' : ''; ?>>
-						</label>
-						<a href="#" class="dolitab-act" data-act="left" data-lineid="<?php echo $dtId; ?>"
-							title="<?php echo dol_escape_htmltag($langs->trans('DolitabMoveTabLeft')); ?>">&#9664;</a>
-						<a href="#" class="dolitab-act" data-act="right" data-lineid="<?php echo $dtId; ?>"
-							title="<?php echo dol_escape_htmltag($langs->trans('DolitabMoveTabRight')); ?>">&#9654;</a>
-					<?php } ?>
-					<a href="#" class="dolitab-act" data-act="delete" data-lineid="<?php echo $dtId; ?>"
-						title="<?php echo dol_escape_htmltag($langs->trans('DolitabDeleteTab')); ?>"><?php echo img_delete(); ?></a>
+					<a href="#" class="dolitab-act" data-act="delmarker" data-lineid="<?php echo $dtId; ?>"
+						title="<?php echo dol_escape_htmltag($langs->trans('Delete')); ?>"><?php echo img_delete(); ?></a>
 				</span>
 			<?php } ?>
 		</div>
