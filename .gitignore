@@ -31,3 +31,9 @@ Desktop.ini
 # Dépendances si ajout de JS/build côté module plus tard
 node_modules/
 vendor/
+
+# Outils de test dev-only du module dolitab
+custom-modules/dolitab/tests/**/phpunit.phar
+custom-modules/dolitab/tests/php/.phpunit.cache/
+custom-modules/dolitab/tests/php/.phpunit.result.cache
+custom-modules/dolitab/tests/js/package-lock.json

@@ -1,0 +1,161 @@
+<?php
+/* Tests unitaires de la classe pure Dolitab. Aucun bootstrap Dolibarr requis. */
+
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__.'/../../class/dolitab.class.php';
+
+/**
+ * Fabrique une ligne facon PropalLine.
+ *
+ * @param  array $o Surcharges
+ * @return stdClass
+ */
+function L(array $o)
+{
+	$d = array('id' => 0, 'rang' => 0, 'total_ht' => 0.0, 'desc' => '', 'description' => '', 'array_options' => array());
+	return (object) array_merge($d, $o);
+}
+
+/**
+ * Construit un array_options a partir de paires nom => valeur (sans prefixe).
+ *
+ * @param  array $a
+ * @return array
+ */
+function opt(array $a)
+{
+	$r = array();
+	foreach ($a as $k => $v) {
+		$r['options_'.$k] = $v;
+	}
+	return $r;
+}
+
+final class DolitabTest extends TestCase
+{
+	public function testMarkerDetection()
+	{
+		$tab = L(array('array_options' => opt(array('dolitab_type' => 'tab'))));
+		$sub = L(array('array_options' => opt(array('dolitab_type' => 'subtitle'))));
+		$prod = L(array('array_options' => array()));
+
+		$this->assertTrue(Dolitab::isMarker($tab));
+		$this->assertTrue(Dolitab::isTab($tab));
+		$this->assertTrue(Dolitab::isSubtitle($sub));
+		$this->assertFalse(Dolitab::isMarker($prod));
+		$this->assertSame('tab', Dolitab::markerType($tab));
+		$this->assertNull(Dolitab::markerType($prod));
+	}
+
+	public function testHexColorValidation()
+	{
+		$this->assertTrue(Dolitab::isValidHexColor('#4F81BD'));
+		$this->assertFalse(Dolitab::isValidHexColor('4F81BD'));
+		$this->assertFalse(Dolitab::isValidHexColor('#xyzxyz'));
+		$this->assertFalse(Dolitab::isValidHexColor('#FFF'));
+		$this->assertFalse(Dolitab::isValidHexColor(null));
+	}
+
+	public function testLineColorFallsBackToEmpty()
+	{
+		$ok = L(array('array_options' => opt(array('dolitab_color' => '#C0504D'))));
+		$bad = L(array('array_options' => opt(array('dolitab_color' => 'red'))));
+		$this->assertSame('#C0504D', Dolitab::lineColor($ok));
+		$this->assertSame('', Dolitab::lineColor($bad));
+	}
+
+	public function testTabIndexOfPositionAndBlockRange()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),      // pos 0
+			L(array('id' => 2)),                                                               // pos 1
+			L(array('id' => 3, 'array_options' => opt(array('dolitab_type' => 'subtitle')))), // pos 2
+			L(array('id' => 4)),                                                               // pos 3
+			L(array('id' => 5, 'array_options' => opt(array('dolitab_type' => 'tab')))),      // pos 4
+			L(array('id' => 6)),                                                               // pos 5
+		);
+		$this->assertSame(0, Dolitab::tabIndexOfPosition($lines, 1));
+		$this->assertSame(0, Dolitab::tabIndexOfPosition($lines, 3));
+		$this->assertSame(1, Dolitab::tabIndexOfPosition($lines, 5));
+		$this->assertSame(array(0, 4), Dolitab::blockRange($lines, 0));
+		$this->assertSame(array(4, 6), Dolitab::blockRange($lines, 4));
+	}
+
+	public function testSubtotalHT()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'total_ht' => 100.0)),
+			L(array('id' => 3, 'total_ht' => 50.0)),
+			L(array('id' => 4, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+		);
+		$this->assertSame(150.0, Dolitab::subtotalHT($lines, 0, 4));
+	}
+
+	public function testBuildTree()
+	{
+		$lines = array(
+			L(array('id' => 10, 'description' => 'Prépa', 'array_options' => opt(array(
+				'dolitab_type' => 'tab', 'dolitab_color' => '#C0504D', 'dolitab_page_break' => 1,
+			)))),
+			L(array('id' => 11, 'total_ht' => 200.0)),
+			L(array('id' => 12, 'description' => 'Lot A', 'array_options' => opt(array('dolitab_type' => 'subtitle')))),
+			L(array('id' => 13, 'total_ht' => 30.0)),
+		);
+		$tree = Dolitab::buildTree($lines);
+
+		$this->assertCount(1, $tree['tabs']);
+		$this->assertSame('Prépa', $tree['tabs'][0]['label']);
+		$this->assertSame('#C0504D', $tree['tabs'][0]['color']);
+		$this->assertTrue($tree['tabs'][0]['pageBreak']);
+		$this->assertSame(230.0, $tree['tabs'][0]['subtotalHT']);
+		$this->assertCount(2, $tree['tabs'][0]['groups']); // groupe implicite + groupe "Lot A"
+		$this->assertSame(30.0, $tree['tabs'][0]['groups'][1]['subtotalHT']);
+		$this->assertSame('Lot A', $tree['tabs'][0]['groups'][1]['label']);
+	}
+
+	public function testRangSequenceAfterInsert()
+	{
+		// 2 onglets ; la ligne id=99 vient d'etre ajoutee en fin (pos 4),
+		// on la remet a la fin du bloc de l'onglet 0.
+		$lines = array(
+			L(array('id' => 1, 'rang' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'rang' => 2)),
+			L(array('id' => 3, 'rang' => 3, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 4, 'rang' => 4)),
+			L(array('id' => 99, 'rang' => 5)),
+		);
+		$map = Dolitab::rangSequenceAfterInsert($lines, 4, 0);
+		$this->assertSame(array(1 => 1, 2 => 2, 99 => 3, 3 => 4, 4 => 5), $map);
+	}
+
+	public function testRangSequenceAfterInsertUnknownTabIsNoop()
+	{
+		$lines = array(L(array('id' => 1)), L(array('id' => 2)));
+		$this->assertSame(array(), Dolitab::rangSequenceAfterInsert($lines, 1, 5));
+	}
+
+	public function testRangSequenceAfterMoveTab()
+	{
+		$lines = array(
+			L(array('id' => 1, 'rang' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'rang' => 2)),
+			L(array('id' => 3, 'rang' => 3, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 4, 'rang' => 4)),
+			L(array('id' => 5, 'rang' => 5)),
+		);
+		// deplacer l'onglet 0 vers la droite -> bloc [3,4,5] avant bloc [1,2]
+		$map = Dolitab::rangSequenceAfterMoveTab($lines, 0, 1);
+		$this->assertSame(array(3 => 1, 4 => 2, 5 => 3, 1 => 4, 2 => 5), $map);
+	}
+
+	public function testRangSequenceAfterMoveTabNoNeighbourIsNoop()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2)),
+		);
+		$this->assertSame(array(), Dolitab::rangSequenceAfterMoveTab($lines, 0, -1));
+	}
+}

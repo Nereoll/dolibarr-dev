@@ -1,0 +1,306 @@
+<?php
+/* Copyright (C) 2026
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ *  \file       custom/dolitab/class/dolitab.class.php
+ *  \ingroup    dolitab
+ *  \brief      Logique pure du module dolitab.
+ *
+ *  Aucune de ces methodes n'accede a la base, aux globales Dolibarr ni au
+ *  systeme de fichiers : elles operent uniquement sur des tableaux d'objets
+ *  facon PropalLine. Cela les rend testables isolement (PHPUnit sans bootstrap).
+ */
+class Dolitab
+{
+	const TYPE_TAB = 'tab';
+	const TYPE_SUBTITLE = 'subtitle';
+
+	/**
+	 * Lit un extrafield d'une ligne (array_options['options_<name>']).
+	 *
+	 * @param  object $line Ligne facon PropalLine
+	 * @param  string $name Nom de l'extrafield sans prefixe 'options_'
+	 * @return mixed        Valeur ou null
+	 */
+	public static function opt($line, $name)
+	{
+		if (isset($line->array_options) && is_array($line->array_options)
+			&& array_key_exists('options_'.$name, $line->array_options)) {
+			return $line->array_options['options_'.$name];
+		}
+		return null;
+	}
+
+	/**
+	 * @param  object $line
+	 * @return string|null 'tab', 'subtitle' ou null
+	 */
+	public static function markerType($line)
+	{
+		$t = self::opt($line, 'dolitab_type');
+		return ($t === self::TYPE_TAB || $t === self::TYPE_SUBTITLE) ? $t : null;
+	}
+
+	/** @param object $line @return bool */
+	public static function isMarker($line)
+	{
+		return self::markerType($line) !== null;
+	}
+
+	/** @param object $line @return bool */
+	public static function isTab($line)
+	{
+		return self::markerType($line) === self::TYPE_TAB;
+	}
+
+	/** @param object $line @return bool */
+	public static function isSubtitle($line)
+	{
+		return self::markerType($line) === self::TYPE_SUBTITLE;
+	}
+
+	/**
+	 * @param  mixed $c
+	 * @return bool  true si $c est une couleur hexa #RRGGBB
+	 */
+	public static function isValidHexColor($c)
+	{
+		return is_string($c) && preg_match('/^#[0-9a-fA-F]{6}$/', $c) === 1;
+	}
+
+	/**
+	 * @param  object $line
+	 * @return string Couleur hexa valide, ou '' sinon
+	 */
+	public static function lineColor($line)
+	{
+		$c = self::opt($line, 'dolitab_color');
+		return self::isValidHexColor($c) ? $c : '';
+	}
+
+	/**
+	 * Libelle d'un marqueur (description de la ligne).
+	 *
+	 * @param  object $line
+	 * @return string
+	 */
+	public static function label($line)
+	{
+		$d = isset($line->description) ? $line->description : (isset($line->desc) ? $line->desc : '');
+		return trim((string) $d);
+	}
+
+	/**
+	 * Positions (0-based) des marqueurs 'tab' dans l'ordre du tableau.
+	 *
+	 * @param  array $lines
+	 * @return int[]
+	 */
+	public static function tabPositions(array $lines)
+	{
+		$p = array();
+		foreach ($lines as $i => $l) {
+			if (self::isTab($l)) {
+				$p[] = $i;
+			}
+		}
+		return $p;
+	}
+
+	/**
+	 * Index (0-based) du marqueur d'onglet couvrant la ligne a la position $pos.
+	 *
+	 * @param  array $lines
+	 * @param  int   $pos
+	 * @return int   -1 si la ligne precede tout onglet
+	 */
+	public static function tabIndexOfPosition(array $lines, $pos)
+	{
+		$idx = -1;
+		foreach ($lines as $i => $l) {
+			if ($i > $pos) {
+				break;
+			}
+			if (self::isTab($l)) {
+				$idx++;
+			}
+		}
+		return $idx;
+	}
+
+	/**
+	 * Bornes demi-ouvertes [start, end) du bloc de l'onglet dont le marqueur
+	 * est a la position $tabPos.
+	 *
+	 * @param  array $lines
+	 * @param  int   $tabPos
+	 * @return array{0:int,1:int}
+	 */
+	public static function blockRange(array $lines, $tabPos)
+	{
+		$n = count($lines);
+		$end = $n;
+		for ($i = $tabPos + 1; $i < $n; $i++) {
+			if (self::isTab($lines[$i])) {
+				$end = $i;
+				break;
+			}
+		}
+		return array($tabPos, $end);
+	}
+
+	/**
+	 * Somme des total_ht des lignes non-marqueur dans [start, end).
+	 *
+	 * @param  array $lines
+	 * @param  int   $start
+	 * @param  int   $end
+	 * @return float
+	 */
+	public static function subtotalHT(array $lines, $start, $end)
+	{
+		$s = 0.0;
+		$n = count($lines);
+		for ($i = $start; $i < $end && $i < $n; $i++) {
+			if (!self::isMarker($lines[$i])) {
+				$s += (float) (isset($lines[$i]->total_ht) ? $lines[$i]->total_ht : 0);
+			}
+		}
+		return $s;
+	}
+
+	/**
+	 * Arbre onglets / groupes / lignes.
+	 *
+	 * @param  array $lines
+	 * @return array
+	 */
+	public static function buildTree(array $lines)
+	{
+		$tabPos = self::tabPositions($lines);
+		$firstTab = empty($tabPos) ? count($lines) : $tabPos[0];
+
+		$tree = array('pretab' => array_slice($lines, 0, $firstTab), 'tabs' => array());
+
+		foreach ($tabPos as $tp) {
+			list($bs, $be) = self::blockRange($lines, $tp);
+			$marker = $lines[$tp];
+			$tab = array(
+				'lineid' => (int) (isset($marker->id) ? $marker->id : 0),
+				'label' => self::label($marker),
+				'color' => self::lineColor($marker),
+				'pageBreak' => (bool) self::opt($marker, 'dolitab_page_break'),
+				'groups' => array(),
+				'subtotalHT' => self::subtotalHT($lines, $bs + 1, $be),
+			);
+
+			$g = array('subtitleLineid' => null, 'label' => null, 'lines' => array(), 'subtotalHT' => 0.0);
+			for ($i = $bs + 1; $i < $be; $i++) {
+				$l = $lines[$i];
+				if (self::isSubtitle($l)) {
+					$tab['groups'][] = $g;
+					$g = array(
+						'subtitleLineid' => (int) $l->id,
+						'label' => self::label($l),
+						'lines' => array(),
+						'subtotalHT' => 0.0,
+					);
+				} else {
+					$g['lines'][] = $l;
+					$g['subtotalHT'] += (float) (isset($l->total_ht) ? $l->total_ht : 0);
+				}
+			}
+			$tab['groups'][] = $g;
+
+			$tree['tabs'][] = $tab;
+		}
+		return $tree;
+	}
+
+	/**
+	 * Nouvelle map lineid => rang pour deplacer la ligne a $insertedPos a la fin
+	 * du bloc du $targetTabIndex-ieme onglet (0-based).
+	 *
+	 * @param  array $lines
+	 * @param  int   $insertedPos
+	 * @param  int   $targetTabIndex
+	 * @return array<int,int> vide si l'onglet cible n'existe pas
+	 */
+	public static function rangSequenceAfterInsert(array $lines, $insertedPos, $targetTabIndex)
+	{
+		$tabPos = self::tabPositions($lines);
+		if (!isset($tabPos[$targetTabIndex])) {
+			return array();
+		}
+		list(, $be) = self::blockRange($lines, $tabPos[$targetTabIndex]);
+
+		$moved = $lines[$insertedPos];
+		$rest = array();
+		foreach ($lines as $i => $l) {
+			if ($i !== $insertedPos) {
+				$rest[] = $l;
+			}
+		}
+
+		// Index d'insertion = fin du bloc, corrige si la ligne retiree etait avant.
+		$insertAt = ($insertedPos < $be) ? $be - 1 : $be;
+		array_splice($rest, $insertAt, 0, array($moved));
+
+		$map = array();
+		foreach ($rest as $k => $l) {
+			$map[(int) $l->id] = $k + 1;
+		}
+		return $map;
+	}
+
+	/**
+	 * Permute le bloc de l'onglet $tabIndex avec le bloc voisin.
+	 *
+	 * @param  array $lines
+	 * @param  int   $tabIndex
+	 * @param  int   $direction -1 (gauche) ou +1 (droite)
+	 * @return array<int,int> vide si pas de voisin dans cette direction
+	 */
+	public static function rangSequenceAfterMoveTab(array $lines, $tabIndex, $direction)
+	{
+		$tabPos = self::tabPositions($lines);
+		$other = $tabIndex + $direction;
+		if (!isset($tabPos[$tabIndex]) || !isset($tabPos[$other])) {
+			return array();
+		}
+
+		list($aS, $aE) = self::blockRange($lines, $tabPos[$tabIndex]);
+		list($bS, $bE) = self::blockRange($lines, $tabPos[$other]);
+		if ($aS > $bS) {
+			list($aS, $aE, $bS, $bE) = array($bS, $bE, $aS, $aE);
+		}
+
+		$before = array_slice($lines, 0, $aS);
+		$blockA = array_slice($lines, $aS, $aE - $aS);
+		$between = array_slice($lines, $aE, $bS - $aE); // vide si blocs adjacents
+		$blockB = array_slice($lines, $bS, $bE - $bS);
+		$after = array_slice($lines, $bE);
+
+		$reordered = array_merge($before, $blockB, $between, $blockA, $after);
+
+		$map = array();
+		foreach ($reordered as $k => $l) {
+			$map[(int) $l->id] = $k + 1;
+		}
+		return $map;
+	}
+}
