@@ -108,9 +108,11 @@ class ActionsDolitab
 
 		$dolitabEditable = (isset($object->statut) && $object->statut == 0) && $user->hasRight('propal', 'creer');
 
-		ob_start();
+		// Important : le template ecrit directement dans le flux de sortie.
+		// L'appelant printObjectLines() n'imprime PAS $hookmanager->resPrint apres
+		// un hook printObjectLine non vide (il saute juste le rendu par defaut).
+		// C'est aussi la maniere dont procede le module soustotal.
 		include dol_buildpath('/dolitab/core/tpl/dolitab_marker.tpl.php');
-		$this->resprints = ob_get_clean();
 
 		return 1;
 	}
