@@ -1,0 +1,33 @@
+# Secrets — ne jamais versionner
+.env
+*.pem
+*.key
+
+# Copie locale du core Dolibarr (obtenue via docker cp, régénérable)
+dolibarr-source/
+
+# custom modules exemples
+custom-modules/soustotal/*
+custom-modules/infraspackplus/*
+
+# Sauvegardes de base de données / données de test
+*.sql.gz
+*.tar.gz
+db_backup*
+
+# Docker
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Dépendances si ajout de JS/build côté module plus tard
+node_modules/
+vendor/

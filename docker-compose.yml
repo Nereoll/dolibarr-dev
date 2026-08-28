@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  mariadb:
+    image: mariadb:10.11
+    container_name: dolibarr-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+
+  dolibarr:
+    image: dolibarr/dolibarr:${DOLIBARR_VERSION}
+    container_name: dolibarr-app
+    restart: unless-stopped
+    depends_on:
+      - mariadb
+    environment:
+      DOLI_DB_HOST: mariadb
+      DOLI_DB_NAME: ${DB_NAME}
+      DOLI_DB_USER: ${DB_USER}
+      DOLI_DB_PASSWORD: ${DB_PASSWORD}
+      DOLI_ADMIN_LOGIN: ${DOLI_ADMIN_LOGIN}
+      DOLI_ADMIN_PASSWORD: ${DOLI_ADMIN_PASSWORD}
+      DOLI_URL_ROOT: http://localhost:8080
+      PHP_INI_DATE_TIMEZONE: Europe/Paris
+    volumes:
+      - dolibarr_html:/var/www/html
+      - dolibarr_documents:/var/www/documents
+      # Montage local pour accéder au code source facilement depuis ton éditeur
+      - ./custom-modules:/var/www/html/custom
+    ports:
+      - "8080:80"
+
+volumes:
+  db_data:
+  dolibarr_html:
+  dolibarr_documents:
