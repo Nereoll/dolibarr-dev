@@ -171,32 +171,8 @@ class ActionsDolitab
 
 		$langs->load('dolitab@dolitab');
 
-		$lines = isset($object->lines) && is_array($object->lines) ? $object->lines : array();
-
-		// Position de cette ligne dans le tableau.
-		$pos = -1;
-		foreach ($lines as $k => $l) {
-			if ((int) $l->id === (int) $line->id) {
-				$pos = $k;
-				break;
-			}
-		}
-
 		$dolitabColor = Dolitab::lineColor($line);
 		$dolitabPageBreak = (bool) Dolitab::opt($line, 'dolitab_page_break');
-
-		// Sous-total d'un sous-titre : lignes du meme onglet situees apres lui,
-		// jusqu'au prochain sous-titre ou onglet (dans l'ordre du tableau).
-		$dolitabSubtotalHT = 0.0;
-		if ($dolitabType === Dolitab::TYPE_SUBTITLE && $pos >= 0) {
-			for ($i = $pos + 1; $i < count($lines); $i++) {
-				if (Dolitab::isMarker($lines[$i])) {
-					break;
-				}
-				$dolitabSubtotalHT += (float) (isset($lines[$i]->total_ht) ? $lines[$i]->total_ht : 0);
-			}
-		}
-
 		$dolitabEditable = (isset($object->statut) && $object->statut == 0) && $user->hasRight('propal', 'creer');
 
 		// Important : le template ecrit directement dans le flux de sortie.

@@ -53,11 +53,6 @@ if ($dtIsTab && $dolitabColor !== '') {
 	<td colspan="99" class="dolitab-marker-cell">
 		<div class="dolitab-marker-inner">
 			<span class="dolitab-marker-title"><?php echo dol_htmlentitiesbr($dtLabel); ?></span>
-			<?php if (!$dtIsTab) { ?>
-				<span class="dolitab-marker-subtotal"><?php
-					echo $dolitabSubtotalHT > 0 ? $langs->trans('DolitabSubtotal').' : <strong>'.price($dolitabSubtotalHT).'</strong>' : '';
-				?></span>
-			<?php } ?>
 			<?php if ($dolitabEditable && !$dtIsTab) { /* Onglet : controles dans la barre. Sous-titre : en ligne. */ ?>
 				<span class="dolitab-marker-actions">
 					<a href="#" class="dolitab-act" data-act="rename" data-lineid="<?php echo $dtId; ?>"

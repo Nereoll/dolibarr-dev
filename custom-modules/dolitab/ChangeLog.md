@@ -1,0 +1,20 @@
+# ChangeLog — dolitab
+
+## 1.0.0 — 2026-08-28
+
+Première version.
+
+- Barre d'onglets filtrants sur l'écran d'édition de la proposition commerciale
+  (un seul onglet visible à la fois).
+- Onglet « Infos » : bascule d'affichage du bloc d'en-tête natif Dolibarr.
+- Sous-titres rattachés à un onglet.
+- Création / renommage / recoloration / réordonnancement / suppression d'onglet,
+  contrôles regroupés sur la pastille de l'onglet actif.
+- Sélecteur de couleur : palette configurable + roue native (`<input type="color">`).
+- Rattachement explicite des lignes à un onglet via l'extrafield `dolitab_fk_tab` ;
+  le premier onglet absorbe les lignes préexistantes ; une nouvelle ligne prend
+  l'onglet actif.
+- Affichage inversé (FILO) par devis, purement visuel.
+- Indicateur de saut de page PDF par onglet (stocké, non consommé).
+- Dégradation gracieuse : sans JavaScript, écran Dolibarr standard.
+- Tests : logique pure PHP (PHPUnit) + comportement JS (Vitest/jsdom).
