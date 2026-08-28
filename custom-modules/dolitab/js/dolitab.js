@@ -201,14 +201,29 @@
 		return CFG.tabs.length ? CFG.tabs[0].lineid : 0;
 	}
 
+	/* Reordonne les lignes + sous-titres de l'onglet actif, juste apres sa bande.
+	   FILO on -> ordre canonique inverse ; off -> ordre canonique. Idempotent. */
 	function applyFilo(tabId) {
 		if (!STATE.table) return;
 		var tbody = STATE.table.tBodies && STATE.table.tBodies[0] ? STATE.table.tBodies[0] : STATE.table;
-		var group = STATE.canon.filter(function (tr) {
-			return rowKind(tr) === 'line' && tabOf(rowLineId(tr), CFG.membership) === tabId;
+
+		var seq = STATE.canon.filter(function (tr) {
+			var k = rowKind(tr);
+			return (k === 'line' || k === 'subtitle') && tabOf(rowLineId(tr), CFG.membership) === tabId;
 		});
-		group.forEach(function (el) { tbody.appendChild(el); }); // remet dans l'ordre canon
-		reverseWithin(tbody, group);
+		if (seq.length < 2) return;
+		if (CFG.filo) seq = seq.slice().reverse();
+
+		var anchor = null;
+		STATE.rows.forEach(function (tr) {
+			if (rowKind(tr) === 'tab' && rowLineId(tr) === tabId) anchor = tr;
+		});
+		if (!anchor) return;
+
+		seq.forEach(function (row) {
+			if (anchor.nextSibling !== row) tbody.insertBefore(row, anchor.nextSibling);
+			anchor = row;
+		});
 	}
 
 	/* ---------------- rattachement des nouvelles lignes ---------------- */

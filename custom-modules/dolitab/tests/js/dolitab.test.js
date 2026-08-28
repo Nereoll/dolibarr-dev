@@ -216,10 +216,29 @@ describe('Dolitab — comportement', () => {
 		expect(data.dolitab_color).toBe('#111111');
 	});
 
-	it('FILO on : lignes du bloc actif inversees', () => {
+	it('FILO on : lignes du bloc actif inversees, sous la bande', () => {
 		const w = load(TABLE, { filo: 1 });
 		const tb = w.document.querySelector('#tablelines tbody');
-		const ids = [...tb.querySelectorAll('tr')].map(r => r.id).filter(Boolean);
+		const ids = [...tb.querySelectorAll('tr')].map(r => r.id || r.getAttribute('data-lineid')).filter(Boolean);
 		expect(ids.indexOf('row-4')).toBeLessThan(ids.indexOf('row-2'));
+		// la bande de l'onglet reste avant ses lignes
+		expect(ids.indexOf('10')).toBeLessThan(ids.indexOf('row-4'));
+	});
+
+	it('FILO off : ordre canonique', () => {
+		const w = load(TABLE, { filo: 0 });
+		const tb = w.document.querySelector('#tablelines tbody');
+		const ids = [...tb.querySelectorAll('tr')].map(r => r.id).filter(Boolean);
+		expect(ids.indexOf('row-2')).toBeLessThan(ids.indexOf('row-4'));
+	});
+
+	it('le bouton FILO poste dolitab_togglefilo avec la valeur inverse', () => {
+		const w = load(TABLE, { filo: 1 });
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.document.querySelector('.dolitab-filo').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_togglefilo');
+		expect(data.value).toBe('0');
 	});
 });
