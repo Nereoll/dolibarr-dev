@@ -13,6 +13,7 @@ DolitabSubtitleWord=Sous-titre
 DolitabAddTab=+ Onglet
 DolitabAddSubtitle=+ Sous-titre
 DolitabNewSubtitlePrompt=Nom du sous-titre
+DolitabNoTabHint=Aucun onglet — cliquez « + Onglet » pour commencer.
 DolitabRenameTab=Renommer
 DolitabTabColor=Couleur
 DolitabCustomColor=Personnalisé

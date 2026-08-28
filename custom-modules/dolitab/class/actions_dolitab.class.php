@@ -120,6 +120,8 @@ class ActionsDolitab
 				'newtabprompt' => $langs->transnoentitiesnoconv('DolitabNewTabPrompt'),
 				'newsubtitleprompt' => $langs->transnoentitiesnoconv('DolitabNewSubtitlePrompt'),
 				'renameprompt' => $langs->transnoentitiesnoconv('DolitabRenamePrompt'),
+				'customcolor' => $langs->transnoentitiesnoconv('DolitabCustomColor'),
+				'nohint' => $langs->transnoentitiesnoconv('DolitabNoTabHint'),
 			),
 		);
 

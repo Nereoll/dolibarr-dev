@@ -200,6 +200,22 @@ describe('Dolitab — comportement', () => {
 		expect(data.dolitab_label).toBe('Préparation');
 	});
 
+	it('le popover couleur : pastilles palette + input color, POST dolitab_setcolor', () => {
+		const w = load();
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.document.querySelector('tr.dolitab-marker[data-lineid="10"] .dolitab-act[data-act="color"]').click();
+		const pop = w.document.querySelector('.dolitab-colorpop');
+		expect(pop).not.toBeNull();
+		expect(pop.querySelectorAll('.dolitab-swatch').length).toBe(2); // palette du CFG
+		expect(pop.querySelector('input[type="color"]')).not.toBeNull();
+		pop.querySelector('.dolitab-swatch').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_setcolor');
+		expect(data.lineid).toBe('10');
+		expect(data.dolitab_color).toBe('#111111');
+	});
+
 	it('FILO on : lignes du bloc actif inversees', () => {
 		const w = load(TABLE, { filo: 1 });
 		const tb = w.document.querySelector('#tablelines tbody');

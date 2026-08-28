@@ -13,7 +13,7 @@
 .dolitab-pill {
 	cursor: pointer;
 	border: 1px solid #bbb;
-	border-bottom: 3px solid #bbb;
+	border-bottom: 3px solid var(--dolitab-color, #bbb);
 	background: #f4f4f4;
 	color: inherit;
 	padding: 5px 14px;
@@ -26,15 +26,24 @@
 	white-space: nowrap;
 }
 
-.dolitab-pill:hover { background: #ececec; }
+.dolitab-pill:hover { filter: brightness(0.96); }
 
 .dolitab-pill.active {
-	background: #fff;
+	background: var(--dolitab-color, #4F81BD);
+	color: #fff;
 	font-weight: bold;
-	border-bottom-color: var(--dolitab-color, #4F81BD);
+	border-color: var(--dolitab-color, #4F81BD);
 }
 
-.dolitab-pill-add { font-weight: bold; padding: 5px 10px; }
+/* L'onglet Infos ne porte pas de couleur : etat actif neutre. */
+.dolitab-pill[data-tab="infos"] { border-bottom-color: #bbb; }
+.dolitab-pill[data-tab="infos"].active { background: #2c3e50; border-color: #2c3e50; }
+
+.dolitab-pill-add {
+	font-weight: bold;
+	padding: 5px 10px;
+	border-bottom-color: #bbb;
+}
 
 .dolitab-hint { margin-left: 8px; font-size: 0.85em; color: #777; font-style: italic; }
 
@@ -107,6 +116,8 @@ tr.dolitab-marker.dolitab-subtitle .dolitab-marker-title {
 	cursor: pointer;
 	vertical-align: middle;
 }
+.dolitab-swatch:hover { outline: 2px solid #333; }
+.dolitab-colorpop-custom { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 0.85em; }
 
 /* Securite : la barre est injectee par le JS (absente sans lui) et le masquage
    des lignes se fait par style.display inline pose par selectTab, lequel ne

@@ -13,6 +13,7 @@ DolitabSubtitleWord=Subtitle
 DolitabAddTab=+ Tab
 DolitabAddSubtitle=+ Subtitle
 DolitabNewSubtitlePrompt=Subtitle name
+DolitabNoTabHint=No tab yet — click "+ Tab" to start.
 DolitabRenameTab=Rename
 DolitabTabColor=Colour
 DolitabCustomColor=Custom
