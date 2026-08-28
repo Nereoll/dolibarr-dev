@@ -4,17 +4,24 @@ import { JSDOM } from 'jsdom';
 
 const SRC = readFileSync(new URL('../../js/dolitab.js', import.meta.url), 'utf8');
 
-// Bande dans le tableau : libelle seul pour un onglet ; rename + delmarker pour un sous-titre.
-const marker = (type, id, color, label) =>
-	`<tr class="dolitab-marker dolitab-${type}" data-dolitab-type="${type}" data-lineid="${id}"${color ? ` data-color="${color}"` : ''}>` +
-	`<td colspan="99" class="dolitab-marker-cell"><div class="dolitab-marker-inner">` +
-	`<span class="dolitab-marker-title">${label}</span>` +
-	(type === 'subtitle'
-		? `<span class="dolitab-marker-actions">` +
-		  `<a class="dolitab-act" data-act="rename" data-lineid="${id}">✎</a>` +
-		  `<a class="dolitab-act" data-act="delmarker" data-lineid="${id}">🗑</a></span>`
-		: '') +
-	`</div></td></tr>`;
+// Bande dans le tableau : libelle seul pour un onglet ; actions en ligne pour sous-titre / texte.
+const marker = (type, id, color, label) => {
+	const acts = type === 'subtitle'
+		? `<a class="dolitab-act" data-act="rename" data-lineid="${id}">✎</a>` +
+		  `<a class="dolitab-act" data-act="color" data-lineid="${id}">🎨</a>` +
+		  `<a class="dolitab-act" data-act="delmarker" data-lineid="${id}">🗑</a>`
+		: type === 'text'
+			? `<a class="dolitab-act" data-act="edittext" data-lineid="${id}">✎</a>` +
+			  `<a class="dolitab-act" data-act="delmarker" data-lineid="${id}">🗑</a>`
+			: '';
+	const body = type === 'text'
+		? `<span class="dolitab-text-content" data-raw="${label}">${label}</span>`
+		: `<span class="dolitab-marker-title">${label}</span>`;
+	return `<tr class="dolitab-marker dolitab-${type}" data-dolitab-type="${type}" data-lineid="${id}"${color ? ` data-color="${color}"` : ''}>` +
+		`<td colspan="99" class="dolitab-marker-cell"><div class="dolitab-marker-inner">${body}` +
+		(acts ? `<span class="dolitab-marker-actions">${acts}</span>` : '') +
+		`</div></td></tr>`;
+};
 
 /** Bouton d'outil d'un onglet dans la barre (visible seulement si l'onglet est actif). */
 const tabTool = (w, tabId, act) =>
@@ -194,6 +201,62 @@ describe('Dolitab — comportement', () => {
 		expect(data.action).toBe('dolitab_addsubtitle');
 		expect(data.dolitab_label).toBe('Lot 2');
 		expect(data.dolitab_target_tab).toBe('10');
+	});
+
+	it('le + Texte poste dolitab_addtext avec l onglet actif', () => {
+		const w = load();
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.document.querySelector('.dolitab-pill[data-tab="addtext"]').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_addtext');
+		expect(data.dolitab_target_tab).toBe('10');
+	});
+
+	const TABLE_TEXT = `
+<form name="addproduct"><input type="hidden" name="token" value="t"></form>
+<table id="tablelines"><tbody>
+  <tr class="liste_titre"><td>h</td></tr>
+  ${marker('tab', 10, '#C0504D', 'Prépa')}
+  <tr id="row-2"><td>A</td></tr>
+  ${marker('text', 30, '', 'Note libre')}
+  ${marker('tab', 20, '#9BBB59', 'Pose')}
+  <tr id="row-6"><td>C</td></tr>
+</tbody></table>`;
+	const MEMB_TEXT = { 10: 10, 2: 10, 30: 10, 20: 20, 6: 20 };
+
+	it('une ligne texte est filtree comme une ligne de contenu', () => {
+		const w = load(TABLE_TEXT, { tabs: CFG.tabs, membership: MEMB_TEXT });
+		expect(w.Dolitab.rowKind(w.document.querySelector('tr[data-lineid="30"]'))).toBe('line');
+		expect(w.document.querySelector('tr[data-lineid="30"]').style.display).not.toBe('none'); // onglet 10 actif
+		[...w.document.querySelectorAll('.dolitab-pill')].find(p => p.getAttribute('data-tab') === '20').click();
+		expect(w.document.querySelector('tr[data-lineid="30"]').style.display).toBe('none');
+	});
+
+	it('editer une ligne texte : textarea puis POST dolitab_edittext', () => {
+		const w = load(TABLE_TEXT, { tabs: CFG.tabs, membership: MEMB_TEXT });
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.document.querySelector('tr[data-lineid="30"] .dolitab-act[data-act="edittext"]').click();
+		const ta = w.document.querySelector('tr[data-lineid="30"] .dolitab-text-editor textarea');
+		expect(ta).not.toBeNull();
+		expect(ta.value).toBe('Note libre');
+		ta.value = 'Ligne 1\nLigne 2';
+		w.document.querySelector('tr[data-lineid="30"] .dolitab-text-editor button').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_edittext');
+		expect(data.lineid).toBe('30');
+		expect(data.dolitab_html).toBe('Ligne 1<br>Ligne 2');
+	});
+
+	it('supprimer une ligne texte poste dolitab_delmarker', () => {
+		const w = load(TABLE_TEXT, { tabs: CFG.tabs, membership: MEMB_TEXT });
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.document.querySelector('tr[data-lineid="30"] .dolitab-act[data-act="delmarker"]').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_delmarker');
+		expect(data.lineid).toBe('30');
 	});
 
 	it('les outils sont dans la pastille de l onglet actif, pas dans le tableau', () => {

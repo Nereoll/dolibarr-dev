@@ -115,13 +115,37 @@ tr.dolitab-marker.dolitab-tab > td.dolitab-marker-cell {
 	border-left: 6px solid var(--dolitab-color, transparent);
 }
 
-tr.dolitab-marker.dolitab-subtitle {
+tr.dolitab-marker.dolitab-subtitle > td.dolitab-marker-cell {
 	background: #f6f6f6;
+	border-left: 5px solid #ccc;
+}
+/* Sous-titre colore : fond teinte clair + lisere gauche soutenu. */
+tr.dolitab-marker.dolitab-subtitle[data-color]:not([data-color=""]) > td.dolitab-marker-cell {
+	background: color-mix(in srgb, var(--dolitab-color) 12%, #fff);
+	border-left-color: var(--dolitab-color);
 }
 tr.dolitab-marker.dolitab-subtitle .dolitab-marker-title {
 	font-style: italic;
-	font-weight: bold;
 }
+
+/* Ligne de texte libre : pleine largeur, sans colonnes. */
+tr.dolitab-marker.dolitab-text > td.dolitab-marker-cell {
+	background: #fcfcfa;
+	border-left: 3px dotted #bbb;
+}
+.dolitab-text-content {
+	flex: 1;
+	white-space: normal;
+	line-height: 1.4;
+}
+.dolitab-text-content:empty::before {
+	content: attr(data-placeholder);
+	color: #999;
+	font-style: italic;
+}
+.dolitab-text-editor { flex: 1; }
+.dolitab-text-editor textarea { width: 100%; box-sizing: border-box; }
+.dolitab-text-editor button { margin: 4px 4px 0 0; }
 
 .dolitab-marker-subtotal { color: #555; font-size: 0.9em; }
 

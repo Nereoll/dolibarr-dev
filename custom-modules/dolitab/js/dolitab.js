@@ -160,6 +160,10 @@
 			addSubBtn.classList.add('dolitab-pill-add');
 			bar.appendChild(addSubBtn);
 
+			var addTextBtn = pill('+ ' + t('text', 'Texte'), 'addtext', '');
+			addTextBtn.classList.add('dolitab-pill-add');
+			bar.appendChild(addTextBtn);
+
 			var filo = document.createElement('button');
 			filo.type = 'button';
 			filo.className = 'dolitab-filo' + (CFG.filo ? ' on' : '');
@@ -314,11 +318,53 @@
 		postAction({ action: 'dolitab_addsubtitle', dolitab_label: name, dolitab_target_tab: currentActiveTab() });
 	}
 
+	function addText() {
+		postAction({ action: 'dolitab_addtext', dolitab_target_tab: currentActiveTab() });
+	}
+
 	function renameMarker(lineid) {
 		var el = document.querySelector('tr.dolitab-marker[data-lineid="' + lineid + '"] .dolitab-marker-title');
 		var name = window.prompt(t('renameprompt', 'Nouveau nom'), el ? el.textContent.trim() : '');
 		if (name === null) return;
 		postAction({ action: 'dolitab_renamemarker', lineid: lineid, dolitab_label: name });
+	}
+
+	/* Edition en place d'une ligne texte (ne touche que la description). */
+	function editText(lineid) {
+		var row = document.querySelector('tr.dolitab-marker.dolitab-text[data-lineid="' + lineid + '"]');
+		if (!row) return;
+		var content = row.querySelector('.dolitab-text-content');
+		if (!content || row.querySelector('.dolitab-text-editor')) return;
+
+		var box = document.createElement('div');
+		box.className = 'dolitab-text-editor';
+		var ta = document.createElement('textarea');
+		ta.value = (content.getAttribute('data-raw') || content.textContent || '').replace(/<br\s*\/?>/gi, '\n');
+		ta.rows = 3;
+		var save = document.createElement('button');
+		save.type = 'button';
+		save.className = 'button smallpaddingimp';
+		save.textContent = t('save', 'Enregistrer');
+		var cancel = document.createElement('button');
+		cancel.type = 'button';
+		cancel.className = 'button button-cancel smallpaddingimp';
+		cancel.textContent = t('cancel', 'Annuler');
+
+		box.appendChild(ta);
+		box.appendChild(document.createElement('br'));
+		box.appendChild(save);
+		box.appendChild(cancel);
+		content.style.display = 'none';
+		content.parentNode.insertBefore(box, content.nextSibling);
+		ta.focus();
+
+		cancel.addEventListener('click', function () {
+			box.parentNode.removeChild(box);
+			content.style.display = '';
+		});
+		save.addEventListener('click', function () {
+			postAction({ action: 'dolitab_edittext', lineid: lineid, dolitab_html: ta.value.replace(/\n/g, '<br>') });
+		});
 	}
 
 	function toggleFilo() {
@@ -381,6 +427,7 @@
 	function handleAct(act, lineid, anchor) {
 		switch (act) {
 			case 'rename': return renameMarker(lineid);
+			case 'edittext': return editText(lineid);
 			case 'color': return openColorPopover(lineid, anchor);
 			case 'left': return postAction({ action: 'dolitab_movetab', lineid: lineid, direction: -1 });
 			case 'right': return postAction({ action: 'dolitab_movetab', lineid: lineid, direction: 1 });
@@ -409,6 +456,7 @@
 					var v = p.getAttribute('data-tab');
 					if (v === 'addtab') return addTab();
 					if (v === 'addsub') return addSubtitle();
+					if (v === 'addtext') return addText();
 					return selectTab(v === INFOS ? INFOS : parseInt(v, 10));
 				}
 				if (e.target.closest && e.target.closest('.dolitab-filo')) {

@@ -38,14 +38,34 @@ final class DolitabTest extends TestCase
 	{
 		$tab = L(array('array_options' => opt(array('dolitab_type' => 'tab'))));
 		$sub = L(array('array_options' => opt(array('dolitab_type' => 'subtitle'))));
+		$txt = L(array('array_options' => opt(array('dolitab_type' => 'text'))));
 		$prod = L(array('array_options' => array()));
 
 		$this->assertTrue(Dolitab::isMarker($tab));
 		$this->assertTrue(Dolitab::isTab($tab));
 		$this->assertTrue(Dolitab::isSubtitle($sub));
+		$this->assertTrue(Dolitab::isText($txt));
+		// une ligne texte n'est PAS un marqueur structurel
+		$this->assertFalse(Dolitab::isMarker($txt));
 		$this->assertFalse(Dolitab::isMarker($prod));
-		$this->assertSame('tab', Dolitab::markerType($tab));
-		$this->assertNull(Dolitab::markerType($prod));
+		$this->assertSame('tab', Dolitab::dolitabType($tab));
+		$this->assertSame('text', Dolitab::dolitabType($txt));
+		$this->assertNull(Dolitab::dolitabType($prod));
+	}
+
+	public function testTextLineMembershipResolvesLikeAnyLine()
+	{
+		$lines = array(
+			L(array('id' => 10, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 11, 'array_options' => opt(array('dolitab_type' => 'text', 'dolitab_fk_tab' => 10)))),
+			L(array('id' => 20, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 21, 'array_options' => opt(array('dolitab_type' => 'text', 'dolitab_fk_tab' => 10)))),
+		);
+		$map = Dolitab::resolveMembership($lines);
+		$this->assertSame(10, $map[11]);
+		$this->assertSame(10, $map[21]); // rattachement explicite respecte
+		// tabList ignore les lignes texte
+		$this->assertCount(2, Dolitab::tabList($lines));
 	}
 
 	public function testHexColorValidation()

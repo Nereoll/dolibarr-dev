@@ -10,7 +10,10 @@ Première version.
 - Sous-titres rattachés à un onglet.
 - Création / renommage / recoloration / réordonnancement / suppression d'onglet,
   contrôles regroupés sur la pastille de l'onglet actif.
-- Sélecteur de couleur : palette configurable + roue native (`<input type="color">`).
+- Sélecteur de couleur : palette configurable + roue native (`<input type="color">`),
+  pour les onglets et les sous-titres (sous-titre : fond teinté + liseré).
+- Ligne de texte libre pleine largeur (« + Texte »), rattachée à l'onglet actif,
+  éditée en place sans passer par l'éditeur natif.
 - Rattachement explicite des lignes à un onglet via l'extrafield `dolitab_fk_tab` ;
   le premier onglet absorbe les lignes préexistantes ; une nouvelle ligne prend
   l'onglet actif.

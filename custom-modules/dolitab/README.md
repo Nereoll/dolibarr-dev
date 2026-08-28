@@ -51,7 +51,11 @@ Sur un devis **brouillon**, une barre d'onglets apparaît au-dessus du tableau d
   le tableau des lignes. Les crayons d'édition Dolibarr fonctionnent normalement.
 - **+ Onglet** : crée un onglet. Le **premier** onglet absorbe toutes les lignes
   existantes.
-- **+ Sous-titre** : ajoute un sous-titre rattaché à l'onglet actif.
+- **+ Sous-titre** : ajoute un sous-titre rattaché à l'onglet actif ; ✎ renommer,
+  🎨 couleur (fond teinté clair + liseré), 🗑 supprimer.
+- **+ Texte** : ajoute une ligne de texte libre pleine largeur, rattachée à l'onglet
+  actif, éditée en place (✎ ouvre un champ multi-lignes ; 🗑 supprime). Distincte d'un
+  produit/service, sans prix ni quantité.
 - Cliquer un onglet le sélectionne (pastille pleine couleur) et affiche sa mini-barre
   d'outils : **✎** renommer · **🎨** couleur (palette + roue) · **✂** saut de page PDF ·
   **◀ ▶** réordonner · **🗑** supprimer (avec choix : rattacher les lignes à l'onglet

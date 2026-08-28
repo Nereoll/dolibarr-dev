@@ -114,6 +114,7 @@ class ActionsDolitab
 				'filo' => $langs->transnoentitiesnoconv('DolitabFilo'),
 				'tab' => $langs->transnoentitiesnoconv('DolitabTab'),
 				'subtitle' => $langs->transnoentitiesnoconv('DolitabSubtitleWord'),
+				'text' => $langs->transnoentitiesnoconv('DolitabTextWord'),
 				'subtotal' => $langs->transnoentitiesnoconv('DolitabSubtotal'),
 				'newtab' => $langs->transnoentitiesnoconv('DolitabNewTabName'),
 				'newsubtitle' => $langs->transnoentitiesnoconv('DolitabNewSubtitleName'),
@@ -128,6 +129,8 @@ class ActionsDolitab
 				'moveleft' => $langs->transnoentitiesnoconv('DolitabMoveTabLeft'),
 				'moveright' => $langs->transnoentitiesnoconv('DolitabMoveTabRight'),
 				'deletetab' => $langs->transnoentitiesnoconv('DolitabDeleteTab'),
+				'save' => $langs->transnoentitiesnoconv('Save'),
+				'cancel' => $langs->transnoentitiesnoconv('Cancel'),
 			),
 		);
 
@@ -164,8 +167,14 @@ class ActionsDolitab
 			return 0;
 		}
 
-		$dolitabType = Dolitab::markerType($line);
+		$dolitabType = Dolitab::dolitabType($line);
 		if ($dolitabType === null) {
+			return 0;
+		}
+
+		// Ligne de texte en cours d'edition : laisser Dolibarr afficher son editeur.
+		if ($dolitabType === Dolitab::TYPE_TEXT
+			&& $action === 'editline' && GETPOSTINT('lineid') === (int) $line->id) {
 			return 0;
 		}
 
@@ -201,7 +210,7 @@ class ActionsDolitab
 			return 0;
 		}
 
-		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_renamemarker', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_togglefilo', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
+		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_addtext', 'dolitab_renamemarker', 'dolitab_edittext', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_togglefilo', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
 		if (!in_array($action, $handled, true)) {
 			return 0;
 		}
@@ -245,6 +254,19 @@ class ActionsDolitab
 			return 1;
 		}
 
+		if ($action === 'dolitab_addtext') {
+			$fkTab = GETPOSTINT('dolitab_target_tab');
+			$newid = $this->createMarker($object, Dolitab::TYPE_TEXT, $langs->trans('DolitabNewTextLine'), $fkTab);
+			if ($newid <= 0) {
+				setEventMessages($this->error ?: $langs->trans('Error'), $this->errors, 'errors');
+				$action = '';
+				return 0;
+			}
+			setEventMessages($langs->trans('RecordSaved'), null);
+			$action = '';
+			return 1;
+		}
+
 		if ($action === 'dolitab_renamemarker') {
 			$lineid = GETPOSTINT('lineid');
 			$label = GETPOST('dolitab_label', 'alphanohtml');
@@ -279,7 +301,7 @@ class ActionsDolitab
 				return 0;
 			}
 			$line = $this->findLine($object, $lineid);
-			if ($line && Dolitab::isTab($line)) {
+			if ($line && Dolitab::isMarker($line)) {
 				$this->setExtraField($lineid, 'dolitab_color', $color);
 				$this->reloadLines($object);
 				setEventMessages($langs->trans('RecordSaved'), null);
@@ -302,8 +324,21 @@ class ActionsDolitab
 		if ($action === 'dolitab_delmarker') {
 			$lineid = GETPOSTINT('lineid');
 			$line = $this->findLine($object, $lineid);
-			if ($line && Dolitab::isSubtitle($line)) {
+			if ($line && (Dolitab::isSubtitle($line) || Dolitab::isText($line))) {
 				$this->deleteLine($object, $lineid);
+				$this->reloadLines($object);
+				setEventMessages($langs->trans('RecordSaved'), null);
+			}
+			$action = '';
+			return 1;
+		}
+
+		if ($action === 'dolitab_edittext') {
+			$lineid = GETPOSTINT('lineid');
+			$html = GETPOST('dolitab_html', 'restricthtml');
+			$line = $this->findLine($object, $lineid);
+			if ($line && Dolitab::isText($line)) {
+				$this->db->query('UPDATE '.MAIN_DB_PREFIX."propaldet SET description='".$this->db->escape($html)."' WHERE rowid=".((int) $lineid));
 				$this->reloadLines($object);
 				setEventMessages($langs->trans('RecordSaved'), null);
 			}
@@ -445,10 +480,11 @@ class ActionsDolitab
 	 * ------------------------------------------------------------------ */
 
 	/**
-	 * Cree une ligne de texte libre servant de marqueur (onglet ou sous-titre).
+	 * Cree une ligne dolitab (onglet, sous-titre ou texte libre) : une ligne
+	 * texte Dolibarr (prix 0) portant l'extrafield dolitab_type.
 	 *
 	 * @param  Propal $object
-	 * @param  string $type   Dolitab::TYPE_TAB | Dolitab::TYPE_SUBTITLE
+	 * @param  string $type   Dolitab::TYPE_TAB | TYPE_SUBTITLE | TYPE_TEXT
 	 * @param  string $label
 	 * @param  int    $fkTab  rowid de l'onglet de rattachement (0 pour un onglet)
 	 * @return int            rowid de la ligne creee, ou <= 0 si echec

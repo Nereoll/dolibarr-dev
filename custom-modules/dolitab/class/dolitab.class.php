@@ -28,6 +28,7 @@ class Dolitab
 {
 	const TYPE_TAB = 'tab';
 	const TYPE_SUBTITLE = 'subtitle';
+	const TYPE_TEXT = 'text';
 
 	/**
 	 * Lit un extrafield d'une ligne (array_options['options_<name>']).
@@ -49,16 +50,30 @@ class Dolitab
 	 * @param  object $line
 	 * @return string|null 'tab', 'subtitle' ou null
 	 */
-	public static function markerType($line)
+	/** @return string|null 'tab' | 'subtitle' | 'text' | null */
+	public static function dolitabType($line)
 	{
 		$t = self::opt($line, 'dolitab_type');
-		return ($t === self::TYPE_TAB || $t === self::TYPE_SUBTITLE) ? $t : null;
+		return in_array($t, array(self::TYPE_TAB, self::TYPE_SUBTITLE, self::TYPE_TEXT), true) ? $t : null;
+	}
+
+	/** @deprecated alias historique de dolitabType() */
+	public static function markerType($line)
+	{
+		return self::dolitabType($line);
+	}
+
+	/** Marqueur structurel (onglet ou sous-titre) — pas une ligne de contenu. */
+	public static function isMarker($line)
+	{
+		$t = self::dolitabType($line);
+		return $t === self::TYPE_TAB || $t === self::TYPE_SUBTITLE;
 	}
 
 	/** @param object $line @return bool */
-	public static function isMarker($line)
+	public static function isText($line)
 	{
-		return self::markerType($line) !== null;
+		return self::dolitabType($line) === self::TYPE_TEXT;
 	}
 
 	/** @param object $line @return bool */

@@ -17,17 +17,14 @@
 
 /**
  *  \file       custom/dolitab/core/tpl/dolitab_marker.tpl.php
- *  \brief      Rendu d'une ligne-marqueur (onglet ou sous-titre) dans le tableau des lignes.
+ *  \brief      Rendu d'une ligne dolitab dans le tableau : onglet, sous-titre ou texte libre.
  *
  *  Variables attendues :
- *   - $line               ligne facon PropalLine
- *   - $langs
- *   - $object
- *   - $dolitabType         'tab' | 'subtitle'
- *   - $dolitabColor        couleur hexa ou ''
- *   - $dolitabPageBreak    bool
- *   - $dolitabSubtotalHT   float (utile pour les sous-titres)
- *   - $dolitabEditable     bool
+ *   - $line, $langs, $object
+ *   - $dolitabType      'tab' | 'subtitle' | 'text'
+ *   - $dolitabColor     couleur hexa ou ''
+ *   - $dolitabPageBreak bool
+ *   - $dolitabEditable  bool
  */
 
 if (empty($object) || !is_object($object)) {
@@ -35,28 +32,38 @@ if (empty($object) || !is_object($object)) {
 	exit;
 }
 
-$dtIsTab = ($dolitabType === 'tab');
 $dtId = (int) $line->id;
-$dtLabel = trim((string) (isset($line->description) ? $line->description : ''));
-$dtStyle = '';
-if ($dtIsTab && $dolitabColor !== '') {
-	// Variable CSS consommee par dolitab.css (le border sur <tr> ne rend pas).
-	$dtStyle = ' style="--dolitab-color:'.dol_escape_htmltag($dolitabColor).';"';
-}
+$dtLabel = (string) (isset($line->description) ? $line->description : '');
+$dtSelf = $_SERVER['PHP_SELF'].'?id='.((int) $object->id);
+$dtStyle = ($dolitabColor !== '') ? ' style="--dolitab-color:'.dol_escape_htmltag($dolitabColor).';"' : '';
 ?>
 <tr id="row-<?php echo $dtId; ?>"
-	class="dolitab-marker dolitab-<?php echo $dtIsTab ? 'tab' : 'subtitle'; ?>"
+	class="dolitab-marker dolitab-<?php echo dol_escape_htmltag($dolitabType); ?>"
 	data-lineid="<?php echo $dtId; ?>"
-	data-dolitab-type="<?php echo $dtIsTab ? 'tab' : 'subtitle'; ?>"
+	data-dolitab-type="<?php echo dol_escape_htmltag($dolitabType); ?>"
 	data-color="<?php echo dol_escape_htmltag($dolitabColor); ?>"
 	data-pagebreak="<?php echo $dolitabPageBreak ? '1' : '0'; ?>"<?php echo $dtStyle; ?>>
 	<td colspan="99" class="dolitab-marker-cell">
 		<div class="dolitab-marker-inner">
-			<span class="dolitab-marker-title"><?php echo dol_htmlentitiesbr($dtLabel); ?></span>
-			<?php if ($dolitabEditable && !$dtIsTab) { /* Onglet : controles dans la barre. Sous-titre : en ligne. */ ?>
+			<?php if ($dolitabType === 'text') { ?>
+				<span class="dolitab-text-content" data-raw="<?php echo dol_escape_htmltag($dtLabel); ?>"><?php echo dol_htmlentitiesbr($dtLabel); ?></span>
+			<?php } else { ?>
+				<span class="dolitab-marker-title"><?php echo dol_htmlentitiesbr(trim($dtLabel)); ?></span>
+			<?php } ?>
+
+			<?php if ($dolitabEditable && $dolitabType === 'subtitle') { ?>
 				<span class="dolitab-marker-actions">
 					<a href="#" class="dolitab-act" data-act="rename" data-lineid="<?php echo $dtId; ?>"
 						title="<?php echo dol_escape_htmltag($langs->trans('DolitabRenameTab')); ?>"><?php echo img_edit(); ?></a>
+					<a href="#" class="dolitab-act" data-act="color" data-lineid="<?php echo $dtId; ?>"
+						title="<?php echo dol_escape_htmltag($langs->trans('DolitabTabColor')); ?>">&#127912;</a>
+					<a href="#" class="dolitab-act" data-act="delmarker" data-lineid="<?php echo $dtId; ?>"
+						title="<?php echo dol_escape_htmltag($langs->trans('Delete')); ?>"><?php echo img_delete(); ?></a>
+				</span>
+			<?php } elseif ($dolitabEditable && $dolitabType === 'text') { ?>
+				<span class="dolitab-marker-actions">
+					<a href="#" class="dolitab-act" data-act="edittext" data-lineid="<?php echo $dtId; ?>"
+						title="<?php echo dol_escape_htmltag($langs->trans('Modify')); ?>"><?php echo img_edit(); ?></a>
 					<a href="#" class="dolitab-act" data-act="delmarker" data-lineid="<?php echo $dtId; ?>"
 						title="<?php echo dol_escape_htmltag($langs->trans('Delete')); ?>"><?php echo img_delete(); ?></a>
 				</span>
