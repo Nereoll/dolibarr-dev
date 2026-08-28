@@ -51,6 +51,72 @@ class ActionsDolitab
 	}
 
 	/**
+	 * Hook addHtmlHeader : injecte le CSS et le JS du module, uniquement sur la
+	 * fiche devis. Ce hook est declenche depuis main.inc.php (top_htmlhead) sans
+	 * $object en parametre -> on recupere la propale via la globale / GETPOST.
+	 *
+	 * @param  array       $parameters  Contexte du hook (contient 'context')
+	 * @param  CommonObject $object     Peut etre vide ici
+	 * @param  string      $action
+	 * @param  HookManager $hookmanager
+	 * @return int                      0 (hook de type "output", on n'empeche rien)
+	 */
+	public function addHtmlHeader($parameters, &$object, &$action, $hookmanager)
+	{
+		global $langs, $conf;
+
+		$context = isset($parameters['context']) ? $parameters['context'] : '';
+		if (strpos($context, 'propalcard') === false) {
+			return 0;
+		}
+
+		$langs->load('dolitab@dolitab');
+
+		// Id de la propale : globale $object si disponible, sinon parametre d'URL.
+		$propalId = 0;
+		if (!empty($GLOBALS['object']) && is_object($GLOBALS['object'])
+			&& isset($GLOBALS['object']->element) && $GLOBALS['object']->element === 'propal') {
+			$propalId = (int) $GLOBALS['object']->id;
+		}
+		if (!$propalId) {
+			$propalId = GETPOSTINT('id');
+		}
+
+		$filo = 0;
+		if ($propalId && !empty($GLOBALS['object']->array_options['options_dolitab_filo'])) {
+			$filo = 1;
+		} elseif (!$propalId) {
+			$filo = getDolGlobalInt('DOLITAB_FILO_DEFAULT');
+		}
+
+		$palette = array_values(array_filter(array_map('trim', explode(',', getDolGlobalString('DOLITAB_PALETTE')))));
+
+		$cfg = array(
+			'propalId' => $propalId,
+			'filo' => $filo,
+			'palette' => $palette,
+			'defaultColor' => getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#4F81BD'),
+			'i18n' => array(
+				'infos' => $langs->transnoentitiesnoconv('DolitabTabInfos'),
+				'filo' => $langs->transnoentitiesnoconv('DolitabFilo'),
+				'newtab' => $langs->transnoentitiesnoconv('DolitabNewTabName'),
+				'newtabprompt' => $langs->transnoentitiesnoconv('DolitabNewTabPrompt'),
+				'renameprompt' => $langs->transnoentitiesnoconv('DolitabRenamePrompt'),
+			),
+		);
+
+		$base = dol_buildpath('/dolitab', 1);
+		$v = '1.0.0';
+		$out = "\n<!-- dolitab -->\n";
+		$out .= '<link rel="stylesheet" type="text/css" href="'.$base.'/css/dolitab.css?v='.$v.'">'."\n";
+		$out .= '<script>window.DOLITAB_CONFIG='.json_encode($cfg).';</script>'."\n";
+		$out .= '<script src="'.$base.'/js/dolitab.js?v='.$v.'"></script>'."\n";
+
+		$this->resprints = $out;
+		return 0;
+	}
+
+	/**
 	 * Hook printObjectLine : rendu personnalise des lignes-marqueurs (onglet / sous-titre).
 	 *
 	 * @param  array        $parameters  Contexte du hook (contient 'line')

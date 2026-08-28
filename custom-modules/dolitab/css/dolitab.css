@@ -1,0 +1,115 @@
+/* dolitab.css — barre d'onglets et bandes de marqueurs sur la fiche devis. */
+
+.dolitab-tabbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin: 10px 0 0;
+	padding-bottom: 4px;
+	border-bottom: 2px solid #d0d0d0;
+}
+
+.dolitab-pill {
+	cursor: pointer;
+	border: 1px solid #bbb;
+	border-bottom: 3px solid #bbb;
+	background: #f4f4f4;
+	color: inherit;
+	padding: 5px 14px;
+	border-radius: 6px 6px 0 0;
+	font-size: 0.9em;
+	line-height: 1.2;
+	max-width: 260px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.dolitab-pill:hover { background: #ececec; }
+
+.dolitab-pill.active {
+	background: #fff;
+	font-weight: bold;
+	border-bottom-color: var(--dolitab-color, #4F81BD);
+}
+
+.dolitab-pill-add { font-weight: bold; padding: 5px 10px; }
+
+.dolitab-filo {
+	margin-left: auto;
+	cursor: pointer;
+	border: 1px solid #bbb;
+	background: #f4f4f4;
+	color: inherit;
+	padding: 4px 10px;
+	border-radius: 4px;
+	font-size: 0.85em;
+}
+.dolitab-filo.on { background: #4F81BD; color: #fff; border-color: #3a6ea5; }
+
+/* Bandes de marqueurs dans le tableau des lignes */
+tr.dolitab-marker > td { padding: 6px 8px; }
+
+.dolitab-marker-inner {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+tr.dolitab-marker.dolitab-tab {
+	background: #eef2f8;
+}
+tr.dolitab-marker.dolitab-tab .dolitab-marker-title {
+	font-weight: bold;
+	font-size: 1.05em;
+}
+/* couleur de l'onglet : liseré vertical sur la cellule (le border sur <tr> ne rend pas) */
+tr.dolitab-marker.dolitab-tab > td.dolitab-marker-cell {
+	border-left: 6px solid var(--dolitab-color, transparent);
+}
+
+tr.dolitab-marker.dolitab-subtitle {
+	background: #f6f6f6;
+}
+tr.dolitab-marker.dolitab-subtitle .dolitab-marker-title {
+	font-style: italic;
+	font-weight: bold;
+}
+
+.dolitab-marker-subtotal { color: #555; font-size: 0.9em; }
+
+.dolitab-marker-actions { margin-left: auto; white-space: nowrap; }
+.dolitab-marker-actions a,
+.dolitab-marker-actions label { text-decoration: none; margin: 0 3px; cursor: pointer; }
+
+.dolitab-pagebreak-toggle { display: inline-flex; align-items: center; }
+
+/* Popover de choix de couleur */
+.dolitab-colorpop {
+	position: absolute;
+	z-index: 1000;
+	background: #fff;
+	border: 1px solid #999;
+	padding: 8px;
+	border-radius: 4px;
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.dolitab-swatch {
+	display: inline-block;
+	width: 20px;
+	height: 20px;
+	margin: 2px;
+	border: 1px solid #666;
+	border-radius: 3px;
+	cursor: pointer;
+	vertical-align: middle;
+}
+
+/* Securite : rien n'est masque tant que le JS n'a pas confirme l'init.
+   (La barre est injectee par le JS, donc absente sans lui ; cette regle
+   couvre le cas d'un rendu partiel.) */
+body:not(.dolitab-active) .dolitab-tabbar { display: none; }
+
+/* La colonne des montants (fichehalfright) reste toujours visible :
+   l'onglet Infos ne masque que .fichehalfleft. */

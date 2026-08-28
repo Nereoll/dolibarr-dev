@@ -40,7 +40,8 @@ $dtId = (int) $line->id;
 $dtLabel = trim((string) (isset($line->description) ? $line->description : ''));
 $dtStyle = '';
 if ($dtIsTab && $dolitabColor !== '') {
-	$dtStyle = ' style="border-left:6px solid '.dol_escape_htmltag($dolitabColor).';"';
+	// Variable CSS consommee par dolitab.css (le border sur <tr> ne rend pas).
+	$dtStyle = ' style="--dolitab-color:'.dol_escape_htmltag($dolitabColor).';"';
 }
 ?>
 <tr id="row-<?php echo $dtId; ?>"
