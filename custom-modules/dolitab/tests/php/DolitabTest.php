@@ -225,4 +225,86 @@ final class DolitabTest extends TestCase
 		$this->assertSame(0, $map[1]);
 		$this->assertSame(0, $map[2]);
 	}
+
+	public function testPdfLineOrderGroupsByTab()
+	{
+		// rang: onglet A(1), ligne a1(2), onglet B(3), ligne b1(4), ligne a2(5 -> fk_tab=A)
+		$A = L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab'))));
+		$a1 = L(array('id' => 2));
+		$B = L(array('id' => 3, 'array_options' => opt(array('dolitab_type' => 'tab'))));
+		$b1 = L(array('id' => 4));
+		$a2 = L(array('id' => 5, 'array_options' => opt(array('dolitab_fk_tab' => 1))));
+		$ordered = Dolitab::pdfLineOrder(array($A, $a1, $B, $b1, $a2));
+		$this->assertSame(array(1, 2, 5, 3, 4), array_map(function ($l) { return (int) $l->id; }, $ordered));
+	}
+
+	public function testPdfLineOrderForcesTabMarkerFirst()
+	{
+		// le marqueur d'onglet a un rang superieur a une de ses lignes -> doit remonter en tete
+		$a1 = L(array('id' => 10, 'array_options' => opt(array('dolitab_fk_tab' => 20))));
+		$A = L(array('id' => 20, 'array_options' => opt(array('dolitab_type' => 'tab'))));
+		$a2 = L(array('id' => 30, 'array_options' => opt(array('dolitab_fk_tab' => 20))));
+		$ordered = Dolitab::pdfLineOrder(array($a1, $A, $a2));
+		$this->assertSame(array(20, 10, 30), array_map(function ($l) { return (int) $l->id; }, $ordered));
+	}
+
+	public function testPdfLineOrderNoTabsUnchanged()
+	{
+		$lines = array(L(array('id' => 1)), L(array('id' => 2)));
+		$this->assertSame($lines, Dolitab::pdfLineOrder($lines));
+	}
+
+	public function testPdfSubtotalForSubtitle()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'array_options' => opt(array('dolitab_type' => 'subtitle')))), // pos 1
+			L(array('id' => 3, 'total_ht' => 100.0)),
+			L(array('id' => 4, 'total_ht' => 25.5)),
+			L(array('id' => 5, 'array_options' => opt(array('dolitab_type' => 'subtitle')))), // pos 4
+			L(array('id' => 6, 'total_ht' => 9.0)),
+		);
+		$this->assertSame(125.5, Dolitab::pdfSubtotalForSubtitle($lines, 1));
+		$this->assertSame(9.0, Dolitab::pdfSubtotalForSubtitle($lines, 4));
+	}
+
+	public function testPdfSubtotalForSubtitleEmptyWhenFollowedByMarker()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'subtitle')))),
+			L(array('id' => 2, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+		);
+		$this->assertSame(0.0, Dolitab::pdfSubtotalForSubtitle($lines, 0));
+	}
+
+	public function testPdfMarkerHtmlBands()
+	{
+		$tab = Dolitab::pdfMarkerHtml('tab', 'Fournitures', 0.0, '#C0504D', '', false);
+		$this->assertStringContainsString('background-color:#C0504D', $tab);
+		$this->assertStringContainsString('FOURNITURES', $tab); // majuscules
+		$this->assertStringStartsWith('<div', $tab);
+
+		$sub = Dolitab::pdfMarkerHtml('subtitle', 'Lot A', 42.0, '#9BBB59', '42,00 €', false);
+		$this->assertStringContainsString('#9BBB59', $sub);
+		$this->assertStringContainsString('Lot A', $sub);
+		$this->assertStringContainsString('42,00', $sub);
+	}
+
+	public function testPdfMarkerHtmlPlain()
+	{
+		$tab = Dolitab::pdfMarkerHtml('tab', 'Pose', 0.0, '#000000', '', true);
+		$this->assertStringNotContainsString('<', $tab);
+		$this->assertStringContainsString('POSE', $tab);
+
+		$sub = Dolitab::pdfMarkerHtml('subtitle', 'Lot B', 10.0, '#000000', '10,00 €', true);
+		$this->assertStringNotContainsString('<', $sub);
+		$this->assertStringContainsString('Lot B', $sub);
+		$this->assertStringContainsString('10,00', $sub);
+	}
+
+	public function testPdfMarkerHtmlEscapesLabel()
+	{
+		$out = Dolitab::pdfMarkerHtml('subtitle', 'A & <b>B</b>', 0.0, '#111111', '', false);
+		$this->assertStringNotContainsString('<b>B</b>', $out);
+	}
 }

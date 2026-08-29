@@ -264,6 +264,135 @@ class Dolitab
 	}
 
 	/**
+	 * Regroupe les lignes par onglet pour le rendu PDF : chaque onglet contigu,
+	 * marqueur d'onglet en tete de son bloc, ordre relatif d'origine conserve a
+	 * l'interieur. Aucune inversion (FILO sans effet sur le PDF).
+	 *
+	 * @param  array $lines
+	 * @return array
+	 */
+	public static function pdfLineOrder(array $lines)
+	{
+		$tabIds = array();
+		foreach ($lines as $l) {
+			if (self::isTab($l)) {
+				$tabIds[] = (int) $l->id;
+			}
+		}
+		if (empty($tabIds)) {
+			return $lines;
+		}
+
+		$membership = self::resolveMembership($lines);
+		$blocks = array();
+		foreach ($tabIds as $tid) {
+			$blocks[$tid] = array();
+		}
+		$orphans = array();
+
+		foreach ($lines as $l) {
+			$owner = (int) (isset($membership[(int) $l->id]) ? $membership[(int) $l->id] : 0);
+			if (isset($blocks[$owner])) {
+				$blocks[$owner][] = $l;
+			} else {
+				$orphans[] = $l;
+			}
+		}
+
+		$out = array();
+		foreach ($tabIds as $tid) {
+			$block = $blocks[$tid];
+			// marqueur d'onglet en tete
+			$marker = null;
+			$rest = array();
+			foreach ($block as $l) {
+				if ($marker === null && self::isTab($l) && (int) $l->id === $tid) {
+					$marker = $l;
+				} else {
+					$rest[] = $l;
+				}
+			}
+			if ($marker !== null) {
+				$out[] = $marker;
+			}
+			foreach ($rest as $l) {
+				$out[] = $l;
+			}
+		}
+		foreach ($orphans as $l) {
+			$out[] = $l;
+		}
+		return $out;
+	}
+
+	/**
+	 * Somme des total_ht des lignes non-marqueur situees apres le sous-titre a
+	 * la position $pos, jusqu'au prochain marqueur.
+	 *
+	 * @param  array $lines
+	 * @param  int   $pos
+	 * @return float
+	 */
+	public static function pdfSubtotalForSubtitle(array $lines, $pos)
+	{
+		$sum = 0.0;
+		$n = count($lines);
+		for ($i = $pos + 1; $i < $n; $i++) {
+			if (self::isMarker($lines[$i])) {
+				break;
+			}
+			$sum += (float) (isset($lines[$i]->total_ht) ? $lines[$i]->total_ht : 0);
+		}
+		return $sum;
+	}
+
+	/**
+	 * Description formatee d'un marqueur pour le PDF.
+	 *
+	 * @param  string $type      'tab' | 'subtitle'
+	 * @param  string $label     libelle brut
+	 * @param  float  $subtotal  sous-total (sous-titre uniquement, sinon 0)
+	 * @param  string $color     couleur hexa #RRGGBB
+	 * @param  string $amountFmt montant deja formate (chaine), '' si absent
+	 * @param  bool   $plain     true -> texte brut au lieu de HTML
+	 * @return string
+	 */
+	public static function pdfMarkerHtml($type, $label, $subtotal, $color, $amountFmt, $plain)
+	{
+		$label = trim((string) $label);
+		if (!self::isValidHexColor($color)) {
+			$color = '#4F81BD';
+		}
+		if ($type === self::TYPE_TAB) {
+			$text = self::mbStrtoupper($label);
+			if ($plain) {
+				return '=====  '.$text.'  =====';
+			}
+			return '<div style="background-color:'.$color.';color:#FFFFFF;font-weight:bold;font-size:11px;padding:2px 4px;">'
+				.self::escape($text).'</div>';
+		}
+		// subtitle
+		$suffix = ($amountFmt !== '') ? '   —   '.$amountFmt : '';
+		if ($plain) {
+			return '> '.$label.$suffix;
+		}
+		return '<div style="color:'.$color.';font-weight:bold;font-style:italic;border-bottom:0.5px solid '.$color.';">'
+			.self::escape($label).($amountFmt !== '' ? ' &nbsp;—&nbsp; '.self::escape($amountFmt) : '').'</div>';
+	}
+
+	/** Echappe pour insertion dans le HTML inline TCPDF. */
+	private static function escape($s)
+	{
+		return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+	}
+
+	/** mb_strtoupper si dispo, sinon strtoupper. */
+	private static function mbStrtoupper($s)
+	{
+		return function_exists('mb_strtoupper') ? mb_strtoupper($s, 'UTF-8') : strtoupper($s);
+	}
+
+	/**
 	 * Arbre onglets / groupes / lignes.
 	 *
 	 * @param  array $lines
