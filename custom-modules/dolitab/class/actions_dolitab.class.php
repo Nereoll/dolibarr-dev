@@ -42,6 +42,9 @@ class ActionsDolitab
 	/** @var string[] */
 	public $errors = array();
 
+	/** @var array|null Snapshot de $object->lines pris avant mutation PDF, restaure apres generation */
+	private $dolitabSavedLines = null;
+
 	/**
 	 * @param DoliDB $db Handler de base
 	 */
@@ -135,7 +138,7 @@ class ActionsDolitab
 		);
 
 		$base = dol_buildpath('/dolitab', 1);
-		$v = '1.0.0';
+		$v = '1.1.0';
 		$out = "\n<!-- dolitab -->\n";
 		$out .= '<link rel="stylesheet" type="text/css" href="'.$base.'/css/dolitab.css?v='.$v.'">'."\n";
 		$out .= '<script>window.DOLITAB_CONFIG='.json_encode($cfg).';</script>'."\n";
@@ -147,7 +150,9 @@ class ActionsDolitab
 
 	/**
 	 * Hook beforePDFCreation : rend le PDF coherent avec la structure en onglets.
-	 * Mute $object->lines EN MEMOIRE uniquement (aucune ecriture en base).
+	 * Ne mute que des CLONES des lignes (aucun objet-ligne d'origine n'est touche) et
+	 * remplace $object->lines EN MEMOIRE le temps de la generation ; l'original est
+	 * restaure par afterPDFCreation(). Aucune ecriture en base.
 	 * Ne touche jamais $hookmanager->resArray (utilise par InfraSPack).
 	 *
 	 * @param  array        $parameters  contient 'object' et 'outputlangs'
@@ -176,9 +181,13 @@ class ActionsDolitab
 		$outputlangs = (isset($parameters['outputlangs']) && is_object($parameters['outputlangs']))
 			? $parameters['outputlangs'] : $langs;
 		$plain = (bool) getDolGlobalInt('DOLITAB_PDF_PLAIN', 0);
-		$defaultColor = getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#4F81BD');
+		$defaultColor = getDolGlobalString('DOLITAB_DEFAULT_COLOR', Dolitab::DEFAULT_COLOR);
 
 		$ordered = Dolitab::pdfLineOrder($object->lines);
+		// On ne mute que des clones : les objets-lignes d'origine restent intacts.
+		foreach ($ordered as $k => $l) {
+			$ordered[$k] = clone $l;
+		}
 		$n = count($ordered);
 
 		for ($i = 0; $i < $n; $i++) {
@@ -217,7 +226,31 @@ class ActionsDolitab
 			$line->description = $desc;
 		}
 
+		$this->dolitabSavedLines = $object->lines;
 		$object->lines = $ordered;
+		return 0;
+	}
+
+	/**
+	 * Hook afterPDFCreation : restaure $object->lines d'origine apres la generation.
+	 * La mutation faite par beforePDFCreation ne portait que sur des clones ; on
+	 * remet ici la reference vers les lignes vivantes pour ne rien laisser fuiter.
+	 *
+	 * @param  array        $parameters
+	 * @param  CommonObject $object
+	 * @param  string       $action
+	 * @param  HookManager  $hookmanager
+	 * @return int                       toujours 0
+	 */
+	public function afterPDFCreation($parameters, &$object, &$action, $hookmanager)
+	{
+		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
+			return 0;
+		}
+		if ($this->dolitabSavedLines !== null) {
+			$object->lines = $this->dolitabSavedLines;
+			$this->dolitabSavedLines = null;
+		}
 		return 0;
 	}
 

@@ -30,6 +30,9 @@ class Dolitab
 	const TYPE_SUBTITLE = 'subtitle';
 	const TYPE_TEXT = 'text';
 
+	/** Couleur d'onglet par defaut (repli commun hook PDF / marqueur). */
+	const DEFAULT_COLOR = '#4F81BD';
+
 	/**
 	 * Lit un extrafield d'une ligne (array_options['options_<name>']).
 	 *
@@ -351,7 +354,7 @@ class Dolitab
 	 *
 	 * @param  string $type      'tab' | 'subtitle'
 	 * @param  string $label     libelle brut
-	 * @param  float  $subtotal  sous-total (sous-titre uniquement, sinon 0)
+	 * @param  float  $subtotal  sous-total (sous-titre uniquement) ; conditionne l'affichage du montant : a 0.0 le montant n'est pas rendu
 	 * @param  string $color     couleur hexa #RRGGBB
 	 * @param  string $amountFmt montant deja formate (chaine), '' si absent
 	 * @param  bool   $plain     true -> texte brut au lieu de HTML
@@ -361,7 +364,7 @@ class Dolitab
 	{
 		$label = trim((string) $label);
 		if (!self::isValidHexColor($color)) {
-			$color = '#4F81BD';
+			$color = self::DEFAULT_COLOR;
 		}
 		if ($type === self::TYPE_TAB) {
 			$text = self::mbStrtoupper($label);
@@ -372,12 +375,13 @@ class Dolitab
 				.self::escape($text).'</div>';
 		}
 		// subtitle
-		$suffix = ($amountFmt !== '') ? '   —   '.$amountFmt : '';
+		$showAmount = ($amountFmt !== '' && $subtotal != 0.0);
+		$suffix = $showAmount ? '   —   '.$amountFmt : '';
 		if ($plain) {
 			return '> '.$label.$suffix;
 		}
 		return '<div style="color:'.$color.';font-weight:bold;font-style:italic;border-bottom:0.5px solid '.$color.';">'
-			.self::escape($label).($amountFmt !== '' ? ' &nbsp;—&nbsp; '.self::escape($amountFmt) : '').'</div>';
+			.self::escape($label).($showAmount ? ' &nbsp;—&nbsp; '.self::escape($amountFmt) : '').'</div>';
 	}
 
 	/** Echappe pour insertion dans le HTML inline TCPDF. */

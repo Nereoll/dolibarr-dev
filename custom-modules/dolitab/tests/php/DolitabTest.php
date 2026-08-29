@@ -307,4 +307,11 @@ final class DolitabTest extends TestCase
 		$out = Dolitab::pdfMarkerHtml('subtitle', 'A & <b>B</b>', 0.0, '#111111', '', false);
 		$this->assertStringNotContainsString('<b>B</b>', $out);
 	}
+
+	public function testPdfMarkerHtmlSubtitleNoSubtotalHidesAmount()
+	{
+		// sous-titre sans ligne dessous : price(0.0) donne '0,00 €' mais on ne doit pas l'afficher
+		$out = Dolitab::pdfMarkerHtml('subtitle', 'Vide', 0.0, '#111111', '0,00 €', false);
+		$this->assertStringNotContainsString('0,00', $out);
+	}
 }

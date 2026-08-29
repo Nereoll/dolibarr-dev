@@ -78,6 +78,8 @@ Le module rend le devis PDF cohérent avec la structure en onglets (hook
 - les lignes d'un même onglet sont regroupées, dans leur ordre `rang` (l'inversion
   FILO de l'écran n'affecte **pas** le PDF).
 
+> **Mise à jour depuis la 1.0.0** : désactiver puis réactiver le module une fois — cela enregistre le contexte de hook `pdfgeneration` (sans quoi le PDF n'est pas modifié). La réactivation réinitialise aussi `DOLITAB_PDF_ENABLED` / `DOLITAB_PDF_PLAIN` à leurs valeurs par défaut.
+
 Configuration (Configuration → Modules → Onglets de devis) :
 
 | Constante             | Défaut | Rôle |
@@ -128,6 +130,7 @@ Sur `http://localhost:8080`, devis brouillon neuf :
 
 - Rendu PDF limité à la largeur de la colonne description (cf. section « PDF ») :
   pas de bande edge-to-edge ni de colonne sous-total dédiée.
+- Sous-total par sous-titre : affiché dans le PDF uniquement, pas à l'écran.
 - Transformation propale → commande / facture : les onglets ne sont pas recopiés.
 - `DOLITAB_FILO_DEFAULT` ne s'applique qu'à l'écran de création non encore enregistré.
 - Coexistence avec le module `soustotal` autorisée mais non optimisée.
