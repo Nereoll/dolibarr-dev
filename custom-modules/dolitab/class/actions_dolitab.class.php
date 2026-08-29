@@ -42,8 +42,8 @@ class ActionsDolitab
 	/** @var string[] */
 	public $errors = array();
 
-	/** @var array|null Snapshot de $object->lines pris avant mutation PDF, restaure apres generation */
-	private $dolitabSavedLines = null;
+	/** @var array<int,array> lignes d'origine par rowid de propale, restaurees apres generation PDF */
+	private static $dolitabSavedLinesByPropal = array();
 
 	/**
 	 * @param DoliDB $db Handler de base
@@ -151,8 +151,10 @@ class ActionsDolitab
 	/**
 	 * Hook beforePDFCreation : rend le PDF coherent avec la structure en onglets.
 	 * Ne mute que des CLONES des lignes (aucun objet-ligne d'origine n'est touche) et
-	 * remplace $object->lines EN MEMOIRE le temps de la generation ; l'original est
-	 * restaure par afterPDFCreation(). Aucune ecriture en base.
+	 * remplace $object->lines EN MEMOIRE le temps de la generation ; les lignes
+	 * d'origine sont sauvegardees dans une map statique par rowid de propale puis
+	 * restaurees par afterPDFCreation() (map statique pour survivre a une eventuelle
+	 * recreation de ce hook durant la requete). Aucune ecriture en base.
 	 * Ne touche jamais $hookmanager->resArray (utilise par InfraSPack).
 	 *
 	 * @param  array        $parameters  contient 'object' et 'outputlangs'
@@ -226,30 +228,39 @@ class ActionsDolitab
 			$line->description = $desc;
 		}
 
-		$this->dolitabSavedLines = $object->lines;
+		self::$dolitabSavedLinesByPropal[(int) $object->id] = $object->lines;
 		$object->lines = $ordered;
 		return 0;
 	}
 
 	/**
 	 * Hook afterPDFCreation : restaure $object->lines d'origine apres la generation.
-	 * La mutation faite par beforePDFCreation ne portait que sur des clones ; on
-	 * remet ici la reference vers les lignes vivantes pour ne rien laisser fuiter.
+	 * Les modeles PDF passent l'instance du modele (pas la propale) en 3e argument ;
+	 * la propale est dans $parameters['object']. L'etat est conserve dans une map
+	 * statique par rowid pour survivre a une eventuelle recreation de ce hook.
 	 *
 	 * @param  array        $parameters
-	 * @param  CommonObject $object
+	 * @param  object       $object       instance du modele PDF (ignoree si non-propale)
 	 * @param  string       $action
 	 * @param  HookManager  $hookmanager
-	 * @return int                       toujours 0
+	 * @return int                        toujours 0
 	 */
 	public function afterPDFCreation($parameters, &$object, &$action, $hookmanager)
 	{
-		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
+		$propal = null;
+		if (isset($parameters['object']) && is_object($parameters['object'])
+			&& isset($parameters['object']->element) && $parameters['object']->element === 'propal') {
+			$propal = $parameters['object'];
+		} elseif (is_object($object) && isset($object->element) && $object->element === 'propal') {
+			$propal = $object;
+		}
+		if ($propal === null) {
 			return 0;
 		}
-		if ($this->dolitabSavedLines !== null) {
-			$object->lines = $this->dolitabSavedLines;
-			$this->dolitabSavedLines = null;
+		$pid = (int) $propal->id;
+		if (isset(self::$dolitabSavedLinesByPropal[$pid])) {
+			$propal->lines = self::$dolitabSavedLinesByPropal[$pid];
+			unset(self::$dolitabSavedLinesByPropal[$pid]);
 		}
 		return 0;
 	}
