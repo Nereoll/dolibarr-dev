@@ -146,6 +146,82 @@ class ActionsDolitab
 	}
 
 	/**
+	 * Hook beforePDFCreation : rend le PDF coherent avec la structure en onglets.
+	 * Mute $object->lines EN MEMOIRE uniquement (aucune ecriture en base).
+	 * Ne touche jamais $hookmanager->resArray (utilise par InfraSPack).
+	 *
+	 * @param  array        $parameters  contient 'object' et 'outputlangs'
+	 * @param  CommonObject $object
+	 * @param  string       $action
+	 * @param  HookManager  $hookmanager
+	 * @return int                       toujours 0 (on n'empeche pas le rendu standard)
+	 */
+	public function beforePDFCreation($parameters, &$object, &$action, $hookmanager)
+	{
+		global $conf, $langs;
+
+		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
+			return 0;
+		}
+		if (!getDolGlobalInt('DOLITAB_PDF_ENABLED', 1)) {
+			return 0;
+		}
+		if (empty($object->lines) || !is_array($object->lines)) {
+			return 0;
+		}
+		if (count(Dolitab::tabList($object->lines)) === 0) {
+			return 0;
+		}
+
+		$outputlangs = (isset($parameters['outputlangs']) && is_object($parameters['outputlangs']))
+			? $parameters['outputlangs'] : $langs;
+		$plain = (bool) getDolGlobalInt('DOLITAB_PDF_PLAIN', 0);
+		$defaultColor = getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#4F81BD');
+
+		$ordered = Dolitab::pdfLineOrder($object->lines);
+		$n = count($ordered);
+
+		for ($i = 0; $i < $n; $i++) {
+			$line = $ordered[$i];
+			$type = Dolitab::dolitabType($line);
+			if ($type === null) {
+				continue;
+			}
+
+			// rendu pleine largeur pour tous les marqueurs
+			$line->product_type = 9;
+
+			if ($type === Dolitab::TYPE_TEXT) {
+				continue; // description inchangee
+			}
+
+			$color = Dolitab::lineColor($line);
+			if ($color === '') {
+				$color = $defaultColor;
+			}
+			$label = Dolitab::label($line);
+
+			if ($type === Dolitab::TYPE_TAB) {
+				if (!empty(Dolitab::opt($line, 'dolitab_page_break')) && $i > 0) {
+					$line->pagebreak = 1;
+				}
+				$desc = Dolitab::pdfMarkerHtml('tab', $label, 0.0, $color, '', $plain);
+			} else { // subtitle
+				$sub = Dolitab::pdfSubtotalForSubtitle($ordered, $i);
+				$amount = price($sub, 0, $outputlangs, 1, -1, -1, $conf->currency);
+				$desc = Dolitab::pdfMarkerHtml('subtitle', $label, $sub, $color, $amount, $plain);
+			}
+
+			// InfraSPack lit ->desc puis ->description
+			$line->desc = $desc;
+			$line->description = $desc;
+		}
+
+		$object->lines = $ordered;
+		return 0;
+	}
+
+	/**
 	 * Hook printObjectLine : rendu personnalise des lignes-marqueurs (onglet / sous-titre).
 	 *
 	 * @param  array        $parameters  Contexte du hook (contient 'line')

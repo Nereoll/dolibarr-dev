@@ -27,7 +27,7 @@ ils sont conservés pour ne pas perdre la structure des devis existants) :
 |-------------|----------------------|------|
 | `propaldet` | `dolitab_type`       | `tab` ou `subtitle` (marqueur) |
 | `propaldet` | `dolitab_color`      | couleur hexa de l'onglet |
-| `propaldet` | `dolitab_page_break` | saut de page PDF (défaut 1, non consommé en v1) |
+| `propaldet` | `dolitab_page_break` | saut de page PDF avant l'onglet (défaut 1) |
 | `propaldet` | `dolitab_fk_tab`     | onglet de rattachement d'une ligne |
 | `propaldet` | `dolitab_collapsed`  | réservé (repli des sous-titres, v2) |
 | `propal`    | `dolitab_filo`       | affichage inversé actif pour ce devis |
@@ -67,6 +67,28 @@ Sur un devis **brouillon**, une barre d'onglets apparaît au-dessus du tableau d
 Sans JavaScript ou en cas d'erreur JS : l'écran reste l'écran Dolibarr standard,
 toutes les lignes visibles (aucune donnée masquée de façon irréversible).
 
+## PDF
+
+Le module rend le devis PDF cohérent avec la structure en onglets (hook
+`beforePDFCreation`, compatible avec le modèle du client et les modèles cœur) :
+
+- chaque onglet devient un bandeau de section coloré (libellé en majuscules) ;
+- chaque sous-titre devient une sous-section colorée avec son sous-total HT ;
+- `dolitab_page_break` sur un onglet insère un saut de page avant lui (sauf le premier) ;
+- les lignes d'un même onglet sont regroupées, dans leur ordre `rang` (l'inversion
+  FILO de l'écran n'affecte **pas** le PDF).
+
+Configuration (Configuration → Modules → Onglets de devis) :
+
+| Constante             | Défaut | Rôle |
+|-----------------------|--------|------|
+| `DOLITAB_PDF_ENABLED` | `1`    | Active le traitement PDF |
+| `DOLITAB_PDF_PLAIN`   | `0`    | Marqueurs en texte brut (repli si le modèle n'affiche pas le HTML des descriptions) |
+
+Aucun modèle PDF n'est ajouté ni modifié. Rendu limité à la largeur de la colonne
+description (pas de bande edge-to-edge, pas de colonne sous-total dédiée) — une v2b
+avec modèle dédié serait nécessaire pour ça.
+
 ## Tests (poste de développement uniquement)
 
 Le dossier `tests/` n'est pas nécessaire en production.
@@ -102,12 +124,10 @@ Sur `http://localhost:8080`, devis brouillon neuf :
 - [ ] onglet ★ Infos → éditer la remise et la date de validité via les crayons natifs
 - [ ] désactiver le module → le devis reste lisible, aucune erreur
 
-## Limites connues (v1)
+## Limites connues
 
-- Pas de rendu PDF des onglets : les marqueurs apparaissent comme des lignes de texte
-  libre dans les modèles standard. `dolitab_page_break` est stocké mais inexploité.
+- Rendu PDF limité à la largeur de la colonne description (cf. section « PDF ») :
+  pas de bande edge-to-edge ni de colonne sous-total dédiée.
 - Transformation propale → commande / facture : les onglets ne sont pas recopiés.
-- Pas de sous-total par sous-titre (regroupement par position incompatible avec le
-  rattachement explicite).
 - `DOLITAB_FILO_DEFAULT` ne s'applique qu'à l'écran de création non encore enregistré.
 - Coexistence avec le module `soustotal` autorisée mais non optimisée.

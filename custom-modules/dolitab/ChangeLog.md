@@ -1,5 +1,10 @@
 # ChangeLog — dolitab
 
+## 1.1.0 - 2026-08-29
+- PDF : onglets rendus en bandeaux de section colorés, sous-titres avec sous-total,
+  sauts de page respectés, lignes regroupées par onglet (hook beforePDFCreation,
+  sans modèle PDF dédié). FILO reste sans effet sur le PDF.
+
 ## 1.0.0 — 2026-08-28
 
 Première version.

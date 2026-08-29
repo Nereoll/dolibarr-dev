@@ -57,7 +57,7 @@ class modDolitab extends DolibarrModules
 		$this->editor_name = '';
 		$this->editor_url = '';
 
-		$this->version = '1.0.0';
+		$this->version = '1.1.0';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'dolitab@dolitab';
 
@@ -74,7 +74,7 @@ class modDolitab extends DolibarrModules
 			'css' => array(),
 			'js' => array(),
 			// Contextes de hook geres par le module (chargement JS/CSS via addHtmlHeader dans ce contexte)
-			'hooks' => array('propalcard'),
+			'hooks' => array('propalcard', 'pdfgeneration'),
 		);
 
 		// Repertoires de donnees a creer a l'activation
@@ -99,6 +99,8 @@ class modDolitab extends DolibarrModules
 			array('DOLITAB_DEFAULT_COLOR', 'chaine', '#4F81BD', 'Couleur par defaut d un onglet', 0, 'current', 1),
 			array('DOLITAB_FILO_DEFAULT', 'chaine', '0', 'Inversion FILO activee par defaut sur un nouveau devis', 0, 'current', 1),
 			array('DOLITAB_PAGEBREAK_DEFAULT', 'chaine', '1', 'Saut de page PDF par defaut pour un nouvel onglet', 0, 'current', 1),
+			array('DOLITAB_PDF_ENABLED', 'chaine', '1', 'Applique la mise en forme dolitab au PDF genere', 0, 'current', 1),
+			array('DOLITAB_PDF_PLAIN', 'chaine', '0', 'Marqueurs PDF en texte brut au lieu de bandeaux HTML colores', 0, 'current', 1),
 		);
 
 		$this->tabs = array();

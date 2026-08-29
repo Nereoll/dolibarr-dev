@@ -44,6 +44,8 @@ $fields = array(
 	'DOLITAB_DEFAULT_COLOR'     => 'color',
 	'DOLITAB_FILO_DEFAULT'      => 'bool',
 	'DOLITAB_PAGEBREAK_DEFAULT' => 'bool',
+	'DOLITAB_PDF_ENABLED'       => 'bool',
+	'DOLITAB_PDF_PLAIN'         => 'bool',
 );
 
 /*
@@ -103,6 +105,15 @@ print '</td></tr>';
 // Saut de page par defaut
 print '<tr class="oddeven"><td>'.$langs->trans("DolitabPagebreakDefault").'</td><td>';
 print '<input type="checkbox" name="DOLITAB_PAGEBREAK_DEFAULT" value="1"'.(getDolGlobalInt('DOLITAB_PAGEBREAK_DEFAULT', 1) ? ' checked' : '').'>';
+print '</td></tr>';
+
+// Traitement PDF
+print '<tr class="oddeven"><td>'.$langs->trans("DolitabPdfEnabled").'</td><td>';
+print '<input type="checkbox" name="DOLITAB_PDF_ENABLED" value="1"'.(getDolGlobalInt('DOLITAB_PDF_ENABLED', 1) ? ' checked' : '').'>';
+print '</td></tr>';
+
+print '<tr class="oddeven"><td>'.$langs->trans("DolitabPdfPlain").'</td><td>';
+print '<input type="checkbox" name="DOLITAB_PDF_PLAIN" value="1"'.(getDolGlobalInt('DOLITAB_PDF_PLAIN', 0) ? ' checked' : '').'>';
 print '</td></tr>';
 
 print '</table>';
