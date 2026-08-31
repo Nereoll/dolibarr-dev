@@ -133,6 +133,9 @@
 		tools.appendChild(toolBtn('color', tab.lineid, '🎨', t('color', 'Couleur')));
 		tools.appendChild(toolBtn('pagebreak', tab.lineid, '✂', t('pagebreak', 'Saut de page PDF'),
 			'dolitab-pagebreak' + (tab.pageBreak ? ' on' : '')));
+		tools.appendChild(toolBtn('subtotal', tab.lineid, '🧮',
+			tab.subtotal ? t('hidesubtotal', 'Masquer le sous-total PDF') : t('showsubtotal', 'Afficher le sous-total PDF'),
+			'dolitab-subtotal' + (tab.subtotal ? ' on' : '')));
 		tools.appendChild(toolBtn('left', tab.lineid, '◀', t('moveleft', 'Deplacer a gauche')));
 		tools.appendChild(toolBtn('right', tab.lineid, '▶', t('moveright', 'Deplacer a droite')));
 		tools.appendChild(toolBtn('delete', tab.lineid, '🗑', t('deletetab', 'Supprimer l\'onglet')));
@@ -436,6 +439,10 @@
 			case 'pagebreak': {
 				var on = anchor.classList.contains('on');
 				return postAction({ action: 'dolitab_setpagebreak', lineid: lineid, value: on ? 0 : 1 });
+			}
+			case 'subtotal': {
+				var onSub = anchor.classList.contains('on');
+				return postAction({ action: 'dolitab_setsubtotal', lineid: lineid, value: onSub ? 0 : 1 });
 			}
 		}
 	}

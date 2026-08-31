@@ -57,6 +57,8 @@ $dtStyle = ($dolitabColor !== '') ? ' style="--dolitab-color:'.dol_escape_htmlta
 						title="<?php echo dol_escape_htmltag($langs->trans('DolitabRenameTab')); ?>"><?php echo img_edit(); ?></a>
 					<a href="#" class="dolitab-act" data-act="color" data-lineid="<?php echo $dtId; ?>"
 						title="<?php echo dol_escape_htmltag($langs->trans('DolitabTabColor')); ?>">&#127912;</a>
+					<a href="#" class="dolitab-act dolitab-subtotal-toggle<?php echo $dolitabSubtotal ? ' on' : ''; ?>" data-act="subtotal" data-lineid="<?php echo $dtId; ?>"
+						title="<?php echo dol_escape_htmltag($langs->trans($dolitabSubtotal ? 'DolitabHideSubtotal' : 'DolitabShowSubtotal')); ?>">&#129518;</a>
 					<a href="#" class="dolitab-act" data-act="delmarker" data-lineid="<?php echo $dtId; ?>"
 						title="<?php echo dol_escape_htmltag($langs->trans('Delete')); ?>"><?php echo img_delete(); ?></a>
 				</span>
