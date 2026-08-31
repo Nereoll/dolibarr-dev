@@ -292,16 +292,38 @@ foreach ($ordered as $l) {
     if (isset($fillMap[$l->id])) { $l->dolitabPdfFillColor = $fillMap[$l->id]; }
 }
 
-// Etape 2 : boucle existante (pagebreak, product_type=9, pdfMarkerHtml) -- pour
-// un marqueur subtitle, passer $amountsBySubtitle[$line->id] ?? null en 5e argument.
-
-// Etape 3 : insertion des lignes de sous-total d'onglet -- chacune recoit son
-// propre dolitabPdfFillColor directement a sa creation (§4.6), jamais par une
-// recherche sur id apres coup (id partage avec le marqueur d'onglet source).
+// Etape 2 : insertion des lignes de sous-total d'onglet -- ENCORE avant la
+// reecriture des descriptions de marqueurs (meme contrainte qu'en v2b : cette
+// etape lit Dolitab::label() sur le marqueur d'onglet, qui doit encore porter
+// son libelle brut, pas le HTML de son bandeau). Chaque ligne synthetique
+// recoit son propre dolitabPdfFillColor directement a sa creation (§4.6),
+// jamais par une recherche sur id apres coup (id partage avec le marqueur
+// d'onglet source).
 $ordered = Dolitab::pdfInsertTabSubtotalRows($ordered, $plain);
+$n = count($ordered);
+
+// Etape 3 : boucle existante (pagebreak, product_type=9, pdfMarkerHtml) --
+// SAUTE les lignes synthetiques (deja entierement mises en forme a l'etape 2,
+// meme garde `dolitabSyntheticSubtotal` qu'en v2b) ; pour un marqueur
+// subtitle, passe $amountsBySubtitle[$line->id] ?? null en 5e argument.
+for ($i = 0; $i < $n; $i++) {
+    $line = $ordered[$i];
+    if (!empty($line->dolitabSyntheticSubtotal)) {
+        continue;
+    }
+    // ... reste de la boucle v2b inchange (product_type=9, pagebreak, pdfMarkerHtml) ...
+}
 
 $object->lines = $ordered;
 ```
+
+**Point d'ordre corrigé** : l'étape 2 (insertion) doit précéder l'étape 3
+(réécriture des descriptions), pas l'inverse — une première version de ce
+paragraphe inversait les deux, ce qui aurait réintroduit exactement le bug
+d'échappement HTML déjà corrigé en v2b (`Dolitab::label()` lisant une
+description déjà transformée en bandeau). Ceci ne change **aucune** décision
+de conception validée précédemment : c'est une correction d'ordre
+d'implémentation interne, détectée en écrivant le plan à partir de cette spec.
 
 ### 5.2 Nouveau hook `ActionsDolitab::pdf_writelinedesc()`
 
