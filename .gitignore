@@ -13,6 +13,7 @@ custom-modules/infraspackplus/*
 # Sauvegardes de base de données / données de test
 *.sql.gz
 *.tar.gz
+*.zip
 db_backup*
 
 # Docker
@@ -23,6 +24,10 @@ db_backup*
 .idea/
 .superpowers/
 *.swp
+
+# autres
+
+docs/notes.md
 
 # OS
 .DS_Store

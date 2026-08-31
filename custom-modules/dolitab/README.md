@@ -30,7 +30,6 @@ ils sont conservés pour ne pas perdre la structure des devis existants) :
 | `propaldet` | `dolitab_page_break` | saut de page PDF avant l'onglet (défaut 1) |
 | `propaldet` | `dolitab_fk_tab`     | onglet de rattachement d'une ligne |
 | `propaldet` | `dolitab_collapsed`  | réservé (repli des sous-titres, v2) |
-| `propal`    | `dolitab_filo`       | affichage inversé actif pour ce devis |
 
 ## Configuration
 
@@ -38,9 +37,9 @@ Accueil → Configuration → Modules → « Onglets de devis » (roue crantée)
 
 | Constante                   | Défaut  | Rôle |
 |-----------------------------|---------|------|
-| `DOLITAB_PALETTE`           | 10 codes hex | pastilles du sélecteur de couleur |
-| `DOLITAB_DEFAULT_COLOR`     | `#4F81BD` | couleur d'un nouvel onglet |
-| `DOLITAB_FILO_DEFAULT`      | `0`     | inversion FILO par défaut (écran de création only) |
+| `DOLITAB_PALETTE`           | 10 codes hex pastel | pastilles du sélecteur de couleur (texte noir garanti lisible dessus, ratio WCAG ≥ 11:1) |
+| `DOLITAB_DEFAULT_COLOR`     | `#A9C9E3` | couleur d'un nouvel onglet |
+| `DOLITAB_FILO_DEFAULT`      | `0`     | inversion FILO par défaut (site-wide ; le choix fait sur un devis précis est ensuite retenu en localStorage, jamais en base — voir « 1.1.0 → 1.2.1 » ci-dessous) |
 | `DOLITAB_PAGEBREAK_DEFAULT` | `1`     | saut de page PDF d'un nouvel onglet |
 
 ## Utilisation
@@ -83,6 +82,8 @@ Voir la section « v2b » ci-dessous pour les sous-totaux et le masquage de la T
 > **Mise à jour depuis la 1.0.0** : désactiver puis réactiver le module une fois — cela enregistre le contexte de hook `pdfgeneration` (sans quoi le PDF n'est pas modifié). La réactivation réinitialise aussi `DOLITAB_PDF_ENABLED` / `DOLITAB_PDF_PLAIN` à leurs valeurs par défaut.
 >
 > **Mise à jour depuis la 1.1.0** : désactiver puis réactiver le module une fois — cela crée l'extrafield `dolitab_pdf_subtotal` (sans quoi les sous-totaux PDF ne s'affichent pas). Les onglets/sous-titres existants affichent leur sous-total par défaut après cette mise à jour (comportement assumé, voir section « v2b »).
+>
+> **Mise à jour depuis une version < 1.2.1** : l'extrafield `dolitab_filo` (créé par les versions précédentes) n'est plus utilisé — l'affichage inversé ne vit plus qu'en localStorage, côté navigateur (voir « Limites connues »). Il n'est pas supprimé automatiquement : sur une install déjà en place, supprimez-le manuellement (Configuration → Autres → Champs complémentaires → Proposition commerciale → `dolitab_filo` → supprimer) sans quoi il reste en base, inerte pour dolitab mais toujours visible d'un module tiers qui listerait tous les extrafields d'un devis (c'est exactement le bug corrigé ici).
 
 Configuration (Configuration → Modules → Onglets de devis) :
 
@@ -97,12 +98,17 @@ pour ça, hors périmètre actuel.
 
 ### v2b — sous-totaux et TVA
 
-- Chaque onglet et chaque sous-titre peut afficher un **sous-total PDF** (icône Σ
+- Chaque onglet et chaque sous-titre peut afficher un **sous-total PDF** (icône 🧮
   sur la pastille d'onglet / sur la ligne de sous-titre) : une ligne dédiée
   apparaît en fin de section, montant dans la colonne Total HT. Actif par défaut,
   y compris sur les onglets/sous-titres créés avant la mise à jour.
 - Le titre d'onglet est en texte simple souligné dans le PDF (plus de bandeau
   plein coloré comme en v2a) ; le sous-titre garde son bandeau plein.
+- Contraste garanti quelle que soit la couleur choisie (palette pastel ou couleur
+  personnalisée) : texte noir/blanc choisi automatiquement sur les bandeaux pleins,
+  et couleur assombrie juste ce qu'il faut quand elle sert de texte sur fond blanc
+  (titre d'onglet, texte du sous-total de sous-titre) — la teinte affichée dans le
+  PDF peut donc être plus soutenue que celle vue à l'écran pour une couleur pastel.
 
 | Constante | Défaut | Rôle |
 |-----------|--------|------|
@@ -141,8 +147,11 @@ Sur `http://localhost:8080`, devis brouillon neuf :
 - [ ] supprimer un onglet → « rattacher » : lignes déplacées ; « supprimer » : lignes
       enlevées
 - [ ] ajouter un sous-titre, le renommer, le supprimer
-- [ ] Affichage inversé on/off → ordre des lignes inversé/rétabli, PDF inchangé
-- [ ] recharger la page → onglet actif et état FILO conservés (localStorage + extrafield)
+- [ ] Affichage inversé on/off → ordre des lignes inversé/rétabli immédiatement (sans
+      rechargement), PDF inchangé
+- [ ] recharger la page → onglet actif et état FILO conservés (localStorage uniquement)
+- [ ] ouvrir le même devis dans un autre navigateur/onglet privé → l'état FILO n'est
+      pas repris (attendu : réglage purement local au navigateur)
 - [ ] onglet ★ Infos → éditer la remise et la date de validité via les crayons natifs
 - [ ] désactiver le module → le devis reste lisible, aucune erreur
 
@@ -156,5 +165,8 @@ Sur `http://localhost:8080`, devis brouillon neuf :
   par devis — limite technique du modèle tiers.
 - Sous-total par onglet/sous-titre : affiché dans le PDF uniquement, pas à l'écran.
 - Transformation propale → commande / facture : les onglets ne sont pas recopiés.
-- `DOLITAB_FILO_DEFAULT` ne s'applique qu'à l'écran de création non encore enregistré.
+- Affichage inversé (FILO) : réglage purement local au navigateur (localStorage), non
+  partagé entre navigateurs/appareils pour un même devis — cohérent avec l'onglet actif
+  sélectionné, qui suit déjà cette même règle. `DOLITAB_FILO_DEFAULT` ne fixe que la
+  valeur initiale avant tout choix explicite du rédacteur sur ce devis.
 - Coexistence avec le module `soustotal` autorisée mais non optimisée.

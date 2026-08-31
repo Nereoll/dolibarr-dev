@@ -1,5 +1,20 @@
 # ChangeLog — dolitab
 
+## 1.2.1 - 2026-08-31
+- Correctif : l'affichage inversé (FILO) n'est plus stocké en extrafield `propal`
+  (supprimé de `init()`, et supprimé automatiquement des installs existantes à la
+  réactivation du module) — c'est un réglage d'affichage pur pour le rédacteur, sans
+  effet sur le devis ; il ne vit plus qu'en localStorage, côté navigateur, comme
+  l'onglet actif. Corrige une fuite : le module tiers InfraSPack imprime tous les
+  extrafields d'un devis dans les notes du PDF (réglage `INFRASPLUS_PDF_EXF_D`), ce
+  qui faisait apparaître `dolitab_filo` (et son texte d'erreur associé) dans le PDF
+  généré.
+- Palette de couleurs par défaut (`DOLITAB_PALETTE`, `DOLITAB_DEFAULT_COLOR`) passée
+  à des tons pastel. Pour compenser, texte noir/blanc choisi automatiquement selon
+  le contraste sur tous les bandeaux pleins (écran et PDF), et couleur assombrie
+  automatiquement quand elle sert de texte sur fond blanc dans le PDF — garantit un
+  rendu lisible quelle que soit la couleur choisie, palette ou personnalisée.
+
 ## 1.2.0 - 2026-08-31
 - PDF : sous-total optionnel par onglet et par sous-titre, en ligne separee
   (colonne Total HT), actif par defaut. Titre d'onglet en texte simple souligne

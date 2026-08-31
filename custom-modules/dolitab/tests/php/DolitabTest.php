@@ -308,6 +308,31 @@ final class DolitabTest extends TestCase
 		$this->assertStringNotContainsString('<b>B</b>', $out);
 	}
 
+	public function testPdfMarkerHtmlTabDarkensPastelColorForLegibility()
+	{
+		// couleur pastel claire : trop peu contrastee telle quelle en texte sur fond blanc PDF
+		$tab = Dolitab::pdfMarkerHtml('tab', 'Sonorisation', '#F5E1A4', false);
+		$this->assertStringNotContainsString('#F5E1A4', $tab);
+		$this->assertStringContainsString(Dolitab::darkenForContrastOnWhite('#F5E1A4'), $tab);
+	}
+
+	public function testReadableTextColorPicksBestContrast()
+	{
+		$this->assertSame('#000000', Dolitab::readableTextColor('#F5E1A4')); // pastel clair -> texte noir
+		$this->assertSame('#FFFFFF', Dolitab::readableTextColor('#1A1A1A')); // tres sombre -> texte blanc
+		$this->assertSame('#000000', Dolitab::readableTextColor('invalide')); // repli DEFAULT_COLOR (pastel)
+	}
+
+	public function testDarkenForContrastOnWhiteAssombritLesCouleursTropClaires()
+	{
+		$this->assertSame('#72694D', Dolitab::darkenForContrastOnWhite('#F5E1A4'));
+	}
+
+	public function testDarkenForContrastOnWhiteNeChangeRienSiDejaLisible()
+	{
+		$this->assertSame('#000000', Dolitab::darkenForContrastOnWhite('#000000'));
+	}
+
 	public function testSubtotalEnabledDefaultsTrueWhenUnset()
 	{
 		$line = L(array('array_options' => opt(array('dolitab_type' => 'subtitle'))));
@@ -324,7 +349,8 @@ final class DolitabTest extends TestCase
 	{
 		$tab = Dolitab::pdfSubtotalRowHtml('tab', 'Salle A', '#E8A33D', false);
 		$this->assertStringContainsString('background-color:#E8A33D', $tab);
-		$this->assertStringContainsString('color:#FFFFFF', $tab);
+		// texte noir ou blanc choisi selon le contraste le plus favorable sur #E8A33D (orange clair)
+		$this->assertStringContainsString('color:'.Dolitab::readableTextColor('#E8A33D'), $tab);
 		$this->assertStringContainsString('Sous-total Salle A', $tab);
 
 		$sub = Dolitab::pdfSubtotalRowHtml('subtitle', 'Sonorisation', '#4F81BD', false);

@@ -14,7 +14,7 @@
 	CFG.membership = CFG.membership || {};
 	CFG.palette = CFG.palette || [];
 	CFG.i18n = CFG.i18n || {};
-	CFG.defaultColor = CFG.defaultColor || '#4F81BD';
+	CFG.defaultColor = CFG.defaultColor || '#A9C9E3';
 	CFG.propalId = CFG.propalId || 0;
 	CFG.filo = CFG.filo || 0;
 
@@ -26,8 +26,37 @@
 
 	function activeTabStorageKey(propalId) { return 'dolitab:propal:' + propalId; }
 
+	/* FILO : reglage d'affichage pur pour le redacteur (aucun effet sur le devis ou
+	   son PDF) -> jamais persiste en base, uniquement en localStorage par devis. */
+	function filoStorageKey(propalId) { return 'dolitab:filo:' + propalId; }
+
 	function isValidHexColor(c) {
 		return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+	}
+
+	/* Contraste WCAG (memes formules que Dolitab::readableTextColor() cote PHP,
+	   cf. class/dolitab.class.php) : choisit du texte noir ou blanc selon le
+	   contraste le plus favorable sur une couleur de fond -> une couleur d'onglet
+	   pastel appelle du texte noir, pas blanc. */
+	function relativeLuminance(hex) {
+		var h = hex.replace('#', '');
+		var chans = [0, 2, 4].map(function (i) {
+			var c = parseInt(h.substr(i, 2), 16) / 255;
+			return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+		});
+		return 0.2126 * chans[0] + 0.7152 * chans[1] + 0.0722 * chans[2];
+	}
+
+	function contrastRatio(hex1, hex2) {
+		var l1 = relativeLuminance(hex1);
+		var l2 = relativeLuminance(hex2);
+		if (l1 < l2) { var tmp = l1; l1 = l2; l2 = tmp; }
+		return (l1 + 0.05) / (l2 + 0.05);
+	}
+
+	function readableTextColor(hex) {
+		if (!isValidHexColor(hex)) return '#FFFFFF';
+		return contrastRatio(hex, '#FFFFFF') >= contrastRatio(hex, '#000000') ? '#FFFFFF' : '#000000';
 	}
 
 	function rowLineId(tr) {
@@ -103,7 +132,10 @@
 		b.className = 'dolitab-pill';
 		b.setAttribute('data-tab', value);
 		b.textContent = label;
-		if (isValidHexColor(color)) b.style.setProperty('--dolitab-color', color);
+		if (isValidHexColor(color)) {
+			b.style.setProperty('--dolitab-color', color);
+			b.style.setProperty('--dolitab-text', readableTextColor(color));
+		}
 		return b;
 	}
 
@@ -123,7 +155,10 @@
 		var wrap = document.createElement('span');
 		wrap.className = 'dolitab-tab';
 		wrap.setAttribute('data-tab', String(tab.lineid));
-		if (isValidHexColor(tab.color)) wrap.style.setProperty('--dolitab-color', tab.color);
+		if (isValidHexColor(tab.color)) {
+			wrap.style.setProperty('--dolitab-color', tab.color);
+			wrap.style.setProperty('--dolitab-text', readableTextColor(tab.color));
+		}
 
 		wrap.appendChild(pill(tab.label || t('newtab', 'Onglet'), String(tab.lineid), tab.color));
 
@@ -233,7 +268,7 @@
 		if (!isInfos) {
 			safeSet(activeTabStorageKey(CFG.propalId), String(tabId));
 			syncTargetTab(wanted);
-			if (CFG.filo) applyFilo(wanted);
+			applyFilo(wanted);
 		}
 	}
 
@@ -370,8 +405,15 @@
 		});
 	}
 
+	/* Reglage d'affichage pur : bascule en memoire + localStorage, sans aller-retour
+	   serveur ni impact sur le devis (cf. filoStorageKey). */
 	function toggleFilo() {
-		postAction({ action: 'dolitab_togglefilo', value: CFG.filo ? 0 : 1 });
+		CFG.filo = CFG.filo ? 0 : 1;
+		safeSet(filoStorageKey(CFG.propalId), CFG.filo ? '1' : '0');
+		var btn = document.querySelector('.dolitab-filo');
+		if (btn) btn.classList.toggle('on', !!CFG.filo);
+		var active = currentActiveTab();
+		if (active) applyFilo(active);
 	}
 
 	function closeColorPopover() {
@@ -414,7 +456,7 @@
 		input.type = 'color';
 		var current = anchor.closest('tr.dolitab-marker');
 		input.value = (current && isValidHexColor(current.getAttribute('data-color')))
-			? current.getAttribute('data-color') : (CFG.defaultColor || '#4F81BD');
+			? current.getAttribute('data-color') : (CFG.defaultColor || '#A9C9E3');
 		input.addEventListener('change', function () { applyColor(lineid, input.value); });
 		label.appendChild(input);
 		pop.appendChild(label);
@@ -496,6 +538,11 @@
 		STATE.rows = tableRows(table);
 		STATE.canon = STATE.rows.slice();
 
+		// CFG.filo arrive du serveur avec le defaut site-wide ; un choix deja fait par
+		// le redacteur sur ce devis (dans ce navigateur) prend le pas.
+		var storedFilo = safeGet(filoStorageKey(CFG.propalId));
+		if (storedFilo !== null) CFG.filo = (storedFilo === '1') ? 1 : 0;
+
 		var bar = buildTabBar();
 		table.parentNode.insertBefore(bar, table);
 
@@ -516,6 +563,8 @@
 	if (typeof window !== 'undefined') {
 		window.Dolitab = {
 			activeTabStorageKey: activeTabStorageKey,
+			filoStorageKey: filoStorageKey,
+			readableTextColor: readableTextColor,
 			isValidHexColor: isValidHexColor,
 			rowKind: rowKind,
 			rowLineId: rowLineId,

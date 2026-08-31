@@ -100,7 +100,7 @@ print '</td></tr>';
 
 // Couleur par defaut
 print '<tr class="oddeven"><td>'.$langs->trans("DolitabDefaultColor").'</td><td>';
-print '<input type="color" name="DOLITAB_DEFAULT_COLOR" value="'.dol_escape_htmltag(getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#4F81BD')).'">';
+print '<input type="color" name="DOLITAB_DEFAULT_COLOR" value="'.dol_escape_htmltag(getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#A9C9E3')).'">';
 print '</td></tr>';
 
 // FILO par defaut

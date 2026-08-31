@@ -29,10 +29,13 @@
 .dolitab-pill:hover { filter: brightness(0.96); }
 
 .dolitab-pill.active {
-	background: var(--dolitab-color, #4F81BD);
-	color: #fff;
+	background: var(--dolitab-color, #A9C9E3);
+	/* --dolitab-text : noir ou blanc, calcule cote JS selon le contraste le plus
+	   favorable sur --dolitab-color (cf. readableTextColor() dans dolitab.js) —
+	   une couleur d'onglet pastel appelle du texte noir, pas blanc. */
+	color: var(--dolitab-text, #fff);
 	font-weight: bold;
-	border-color: var(--dolitab-color, #4F81BD);
+	border-color: var(--dolitab-color, #A9C9E3);
 }
 
 /* L'onglet Infos ne porte pas de couleur : etat actif neutre. */
@@ -55,9 +58,9 @@
 	align-items: center;
 	gap: 1px;
 	padding: 0 4px;
-	background: var(--dolitab-color, #4F81BD);
-	border: 1px solid var(--dolitab-color, #4F81BD);
-	border-bottom: 3px solid var(--dolitab-color, #4F81BD);
+	background: var(--dolitab-color, #A9C9E3);
+	border: 1px solid var(--dolitab-color, #A9C9E3);
+	border-bottom: 3px solid var(--dolitab-color, #A9C9E3);
 	border-left: none;
 	border-radius: 0 6px 0 0;
 }
@@ -67,7 +70,7 @@
 	cursor: pointer;
 	border: 0;
 	background: transparent;
-	color: #fff;
+	color: var(--dolitab-text, #fff);
 	font-size: 0.95em;
 	line-height: 1;
 	padding: 4px 5px;

@@ -85,12 +85,11 @@ class ActionsDolitab
 			$propalId = GETPOSTINT('id');
 		}
 
-		$filo = 0;
-		if ($propalId && !empty($GLOBALS['object']->array_options['options_dolitab_filo'])) {
-			$filo = 1;
-		} elseif (!$propalId) {
-			$filo = getDolGlobalInt('DOLITAB_FILO_DEFAULT');
-		}
+		// FILO : reglage d'affichage pur cote redacteur, sans aucun effet sur le devis
+		// ou son PDF -> pas d'extrafield, pas de valeur par-devis stockee en base.
+		// Seul le defaut site-wide vient du serveur ; la valeur effective par devis
+		// est lue/ecrite en localStorage par js/dolitab.js (cf. DOLITAB_FILO_DEFAULT).
+		$filo = getDolGlobalInt('DOLITAB_FILO_DEFAULT');
 
 		$palette = array_values(array_filter(array_map('trim', explode(',', getDolGlobalString('DOLITAB_PALETTE')))));
 
@@ -109,7 +108,7 @@ class ActionsDolitab
 			'propalId' => $propalId,
 			'filo' => $filo,
 			'palette' => $palette,
-			'defaultColor' => getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#4F81BD'),
+			'defaultColor' => getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#A9C9E3'),
 			'tabs' => $tabs,
 			'membership' => (object) $membership, // objet JSON {lineId: tabId}
 			'i18n' => array(
@@ -140,7 +139,7 @@ class ActionsDolitab
 		);
 
 		$base = dol_buildpath('/dolitab', 1);
-		$v = '1.1.0';
+		$v = '1.2.1';
 		$out = "\n<!-- dolitab -->\n";
 		$out .= '<link rel="stylesheet" type="text/css" href="'.$base.'/css/dolitab.css?v='.$v.'">'."\n";
 		$out .= '<script>window.DOLITAB_CONFIG='.json_encode($cfg).';</script>'."\n";
@@ -416,7 +415,7 @@ class ActionsDolitab
 			return 0;
 		}
 
-		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_addtext', 'dolitab_renamemarker', 'dolitab_edittext', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_setsubtotal', 'dolitab_togglefilo', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
+		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_addtext', 'dolitab_renamemarker', 'dolitab_edittext', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_setsubtotal', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
 		if (!in_array($action, $handled, true)) {
 			return 0;
 		}
@@ -524,17 +523,6 @@ class ActionsDolitab
 				$this->reloadLines($object);
 				setEventMessages($langs->trans('RecordSaved'), null);
 			}
-			$action = '';
-			return 1;
-		}
-
-		if ($action === 'dolitab_togglefilo') {
-			$val = GETPOSTINT('value') ? 1 : 0;
-			$object->array_options['options_dolitab_filo'] = $val;
-			if (method_exists($object, 'insertExtraFields')) {
-				$object->insertExtraFields();
-			}
-			setEventMessages($langs->trans('RecordSaved'), null);
 			$action = '';
 			return 1;
 		}
@@ -744,7 +732,7 @@ class ActionsDolitab
 		if ($pline->fetch($lineid) > 0) {
 			$pline->array_options['options_dolitab_type'] = $type;
 			if ($type === Dolitab::TYPE_TAB) {
-				$pline->array_options['options_dolitab_color'] = getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#4F81BD');
+				$pline->array_options['options_dolitab_color'] = getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#A9C9E3');
 				$pline->array_options['options_dolitab_page_break'] = getDolGlobalInt('DOLITAB_PAGEBREAK_DEFAULT', 1) ? 1 : 0;
 				$pline->array_options['options_dolitab_pdf_subtotal'] = 1;
 			} else {

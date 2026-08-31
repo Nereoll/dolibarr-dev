@@ -57,7 +57,7 @@ class modDolitab extends DolibarrModules
 		$this->editor_name = '';
 		$this->editor_url = '';
 
-		$this->version = '1.2.0';
+		$this->version = '1.2.1';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'dolitab@dolitab';
 
@@ -95,8 +95,8 @@ class modDolitab extends DolibarrModules
 		// Constantes de configuration
 		// array(nom, type, valeur, note, visible, entite, deleteonunload)
 		$this->const = array(
-			array('DOLITAB_PALETTE', 'chaine', '#4F81BD,#C0504D,#9BBB59,#8064A2,#4BACC6,#F79646,#2C3E50,#95A5A6,#27AE60,#E74C3C', 'Palette de couleurs proposees pour les onglets', 0, 'current', 1),
-			array('DOLITAB_DEFAULT_COLOR', 'chaine', '#4F81BD', 'Couleur par defaut d un onglet', 0, 'current', 1),
+			array('DOLITAB_PALETTE', 'chaine', '#F4B8B8,#F7CBA4,#F5E1A4,#C8E6A0,#A8D8B9,#A8DADC,#A9C9E3,#B8B8E8,#D9B8E8,#E8B8D4', 'Palette de couleurs proposees pour les onglets (pastel, contraste texte noir verifie)', 0, 'current', 1),
+			array('DOLITAB_DEFAULT_COLOR', 'chaine', '#A9C9E3', 'Couleur par defaut d un onglet', 0, 'current', 1),
 			array('DOLITAB_FILO_DEFAULT', 'chaine', '0', 'Inversion FILO activee par defaut sur un nouveau devis', 0, 'current', 1),
 			array('DOLITAB_PAGEBREAK_DEFAULT', 'chaine', '1', 'Saut de page PDF par defaut pour un nouvel onglet', 0, 'current', 1),
 			array('DOLITAB_PDF_ENABLED', 'chaine', '1', 'Applique la mise en forme dolitab au PDF genere', 0, 'current', 1),
@@ -149,7 +149,14 @@ class modDolitab extends DolibarrModules
 		// Appartenance explicite d'une ligne a un onglet (rowid de la ligne-marqueur 'tab').
 		$extrafields->addExtraField('dolitab_fk_tab', 'Dolitab - onglet de rattachement', 'int', 104, 11, 'propaldet', 0, 0, '', '', 1, '', 0);
 		$extrafields->addExtraField('dolitab_pdf_subtotal', 'Dolitab - afficher le sous-total PDF', 'boolean', 105, 1, 'propaldet', 0, 0, '1', '', 1, '', 0);
-		$extrafields->addExtraField('dolitab_filo', 'Dolitab - affichage inverse', 'boolean', 100, 1, 'propal', 0, 0, '0', '', 1, '', 0);
+		// Pas d'extrafield dolitab_filo : c'est un reglage d'affichage pur, utile
+		// uniquement au redacteur pendant la saisie, sans aucun impact sur le devis
+		// lui-meme (PDF ou donnees) -> stocke en localStorage cote client (js/dolitab.js),
+		// jamais en base. Evite qu'il fuite dans les rendus qui listent les extrafields
+		// (ex. notes PDF InfraSPack), comme c'etait le cas avant la 1.2.1.
+		// Migration : supprime l'extrafield dolitab_filo cree par les versions < 1.2.1
+		// sur les installs deja actives (idempotent, sans effet si deja absent).
+		$extrafields->delete('dolitab_filo', 'propal');
 
 		return $this->_init($sql, $options);
 	}

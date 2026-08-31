@@ -79,12 +79,23 @@ describe('Dolitab — fonctions pures', () => {
 		expect(load().Dolitab.activeTabStorageKey(7)).toBe('dolitab:propal:7');
 	});
 
+	it('filoStorageKey', () => {
+		expect(load().Dolitab.filoStorageKey(7)).toBe('dolitab:filo:7');
+	});
+
 	it('isValidHexColor', () => {
 		const D = load().Dolitab;
 		expect(D.isValidHexColor('#4F81BD')).toBe(true);
 		expect(D.isValidHexColor('#fff')).toBe(false);
 		expect(D.isValidHexColor('red')).toBe(false);
 		expect(D.isValidHexColor(null)).toBe(false);
+	});
+
+	it('readableTextColor choisit le contraste le plus favorable', () => {
+		const D = load().Dolitab;
+		expect(D.readableTextColor('#F5E1A4')).toBe('#000000'); // pastel clair -> texte noir
+		expect(D.readableTextColor('#1A1A1A')).toBe('#FFFFFF'); // tres sombre -> texte blanc
+		expect(D.readableTextColor('rouge')).toBe('#FFFFFF');   // couleur invalide -> repli blanc
 	});
 
 	it('rowLineId lit row-N et data-lineid', () => {
@@ -110,6 +121,12 @@ describe('Dolitab — comportement', () => {
 		expect(w.document.getElementById('row-4').style.display).not.toBe('none'); // meme onglet
 		expect(w.document.getElementById('row-6').style.display).toBe('none');     // autre onglet
 		expect(w.document.getElementById('hdr').style.display).toBe('none');
+	});
+
+	it('--dolitab-text est posee a cote de --dolitab-color sur la pastille active', () => {
+		const w = load(); // onglet 10, couleur #C0504D -> contraste favorable au blanc
+		const wrap = w.document.querySelector('.dolitab-tab[data-tab="10"]');
+		expect(wrap.style.getPropertyValue('--dolitab-text')).toBe(w.Dolitab.readableTextColor('#C0504D'));
 	});
 
 	it('changer d onglet applique la map', () => {
@@ -351,13 +368,40 @@ describe('Dolitab — comportement', () => {
 		expect(ids.indexOf('row-2')).toBeLessThan(ids.indexOf('row-4'));
 	});
 
-	it('le bouton FILO poste dolitab_togglefilo avec la valeur inverse', () => {
-		const w = load(TABLE, { filo: 1 });
+	it('le bouton FILO bascule en local (localStorage), sans requete serveur', () => {
+		const w = load(TABLE, { filo: 0 });
 		let submitted = null;
 		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
-		w.document.querySelector('.dolitab-filo').click();
-		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
-		expect(data.action).toBe('dolitab_togglefilo');
-		expect(data.value).toBe('0');
+
+		const btn = w.document.querySelector('.dolitab-filo');
+		expect(btn.classList.contains('on')).toBe(false);
+		btn.click();
+
+		expect(submitted).toBeNull(); // aucun aller-retour serveur : reglage d'affichage pur
+		expect(btn.classList.contains('on')).toBe(true);
+		expect(w.localStorage.getItem(w.Dolitab.filoStorageKey(7))).toBe('1');
+
+		// l'ordre des lignes de l'onglet actif est immediatement inverse, sans reload
+		const tb = w.document.querySelector('#tablelines tbody');
+		const ids = [...tb.querySelectorAll('tr')].map(r => r.id).filter(Boolean);
+		expect(ids.indexOf('row-4')).toBeLessThan(ids.indexOf('row-2'));
+	});
+
+	it('un choix FILO deja fait en localStorage prime sur le defaut serveur au chargement', () => {
+		const dom = new JSDOM(`<!doctype html><html><body>${TABLE}</body></html>`, {
+			runScripts: 'dangerously',
+			url: 'http://localhost/'
+		});
+		dom.window.localStorage.setItem('dolitab:filo:7', '1');
+		dom.window.DOLITAB_CONFIG = Object.assign({}, CFG, { filo: 0 });
+		const s = dom.window.document.createElement('script');
+		s.textContent = SRC;
+		dom.window.document.body.appendChild(s);
+		dom.window.Dolitab._init();
+
+		expect(dom.window.document.querySelector('.dolitab-filo').classList.contains('on')).toBe(true);
+		const tb = dom.window.document.querySelector('#tablelines tbody');
+		const ids = [...tb.querySelectorAll('tr')].map(r => r.id).filter(Boolean);
+		expect(ids.indexOf('row-4')).toBeLessThan(ids.indexOf('row-2'));
 	});
 });
