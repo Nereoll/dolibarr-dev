@@ -72,13 +72,17 @@ toutes les lignes visibles (aucune donnée masquée de façon irréversible).
 Le module rend le devis PDF cohérent avec la structure en onglets (hook
 `beforePDFCreation`, compatible avec le modèle du client et les modèles cœur) :
 
-- chaque onglet devient un bandeau de section coloré (libellé en majuscules) ;
-- chaque sous-titre devient une sous-section colorée avec son sous-total HT ;
+- chaque onglet devient un titre de section (texte simple souligné) ;
+- chaque sous-titre devient une sous-section en bandeau coloré ;
 - `dolitab_page_break` sur un onglet insère un saut de page avant lui (sauf le premier) ;
 - les lignes d'un même onglet sont regroupées, dans leur ordre `rang` (l'inversion
   FILO de l'écran n'affecte **pas** le PDF).
 
+Voir la section « v2b » ci-dessous pour les sous-totaux et le masquage de la TVA.
+
 > **Mise à jour depuis la 1.0.0** : désactiver puis réactiver le module une fois — cela enregistre le contexte de hook `pdfgeneration` (sans quoi le PDF n'est pas modifié). La réactivation réinitialise aussi `DOLITAB_PDF_ENABLED` / `DOLITAB_PDF_PLAIN` à leurs valeurs par défaut.
+>
+> **Mise à jour depuis la 1.1.0** : désactiver puis réactiver le module une fois — cela crée l'extrafield `dolitab_pdf_subtotal` (sans quoi les sous-totaux PDF ne s'affichent pas). Les onglets/sous-titres existants affichent leur sous-total par défaut après cette mise à jour (comportement assumé, voir section « v2b »).
 
 Configuration (Configuration → Modules → Onglets de devis) :
 
@@ -88,8 +92,24 @@ Configuration (Configuration → Modules → Onglets de devis) :
 | `DOLITAB_PDF_PLAIN`   | `0`    | Marqueurs en texte brut (repli si le modèle n'affiche pas le HTML des descriptions) |
 
 Aucun modèle PDF n'est ajouté ni modifié. Rendu limité à la largeur de la colonne
-description (pas de bande edge-to-edge, pas de colonne sous-total dédiée) — une v2b
-avec modèle dédié serait nécessaire pour ça.
+description (pas de bande edge-to-edge) — un modèle PDF dédié serait nécessaire
+pour ça, hors périmètre actuel.
+
+### v2b — sous-totaux et TVA
+
+- Chaque onglet et chaque sous-titre peut afficher un **sous-total PDF** (icône Σ
+  sur la pastille d'onglet / sur la ligne de sous-titre) : une ligne dédiée
+  apparaît en fin de section, montant dans la colonne Total HT. Actif par défaut,
+  y compris sur les onglets/sous-titres créés avant la mise à jour.
+- Le titre d'onglet est en texte simple souligné dans le PDF (plus de bandeau
+  plein coloré comme en v2a) ; le sous-titre garde son bandeau plein.
+
+| Constante | Défaut | Rôle |
+|-----------|--------|------|
+| `DOLITAB_PDF_HIDE_VAT_COLUMN` | `0` | Masque la colonne TVA dans le PDF. **Site-wide** (pas par devis), n'a d'effet que si InfraSPack Plus est installé — pilote directement sa constante `INFRASPLUS_PDF_WITHOUT_VAT_COLUMN`. |
+
+**Limite connue** : l'ordre des colonnes du PDF n'est pas configurable (nécessiterait
+de forker le modèle tiers) — hors périmètre.
 
 ## Tests (poste de développement uniquement)
 
@@ -128,9 +148,13 @@ Sur `http://localhost:8080`, devis brouillon neuf :
 
 ## Limites connues
 
-- Rendu PDF limité à la largeur de la colonne description (cf. section « PDF ») :
-  pas de bande edge-to-edge ni de colonne sous-total dédiée.
-- Sous-total par sous-titre : affiché dans le PDF uniquement, pas à l'écran.
+- Rendu PDF limité à la largeur de la colonne description pour les bandeaux
+  (cf. section « PDF ») : pas de bande edge-to-edge.
+- Ordre des colonnes du PDF non configurable (nécessiterait de forker le modèle
+  tiers) — hors périmètre.
+- Masquage de la colonne TVA (`DOLITAB_PDF_HIDE_VAT_COLUMN`) : site-wide, pas
+  par devis — limite technique du modèle tiers.
+- Sous-total par onglet/sous-titre : affiché dans le PDF uniquement, pas à l'écran.
 - Transformation propale → commande / facture : les onglets ne sont pas recopiés.
 - `DOLITAB_FILO_DEFAULT` ne s'applique qu'à l'écran de création non encore enregistré.
 - Coexistence avec le module `soustotal` autorisée mais non optimisée.

@@ -40,12 +40,13 @@ if (empty($user->admin)) {
 $action = GETPOST('action', 'aZ09');
 
 $fields = array(
-	'DOLITAB_PALETTE'           => 'text',
-	'DOLITAB_DEFAULT_COLOR'     => 'color',
-	'DOLITAB_FILO_DEFAULT'      => 'bool',
-	'DOLITAB_PAGEBREAK_DEFAULT' => 'bool',
-	'DOLITAB_PDF_ENABLED'       => 'bool',
-	'DOLITAB_PDF_PLAIN'         => 'bool',
+	'DOLITAB_PALETTE'             => 'text',
+	'DOLITAB_DEFAULT_COLOR'       => 'color',
+	'DOLITAB_FILO_DEFAULT'        => 'bool',
+	'DOLITAB_PAGEBREAK_DEFAULT'   => 'bool',
+	'DOLITAB_PDF_ENABLED'         => 'bool',
+	'DOLITAB_PDF_PLAIN'           => 'bool',
+	'DOLITAB_PDF_HIDE_VAT_COLUMN' => 'bool',
 );
 
 /*
@@ -62,6 +63,11 @@ if ($action == 'update') {
 		if (dolibarr_set_const($db, $code, $value, 'chaine', 0, '', $conf->entity) <= 0) {
 			$error++;
 		}
+	}
+	// Integration InfraSPack (optionnelle) : repercute le choix sur la constante du modele tiers.
+	$hideVat = GETPOST('DOLITAB_PDF_HIDE_VAT_COLUMN', 'int') ? '1' : '0';
+	if (dolibarr_set_const($db, 'INFRASPLUS_PDF_WITHOUT_VAT_COLUMN', $hideVat, 'chaine', 0, '', $conf->entity) <= 0) {
+		$error++;
 	}
 	if (!$error) {
 		setEventMessages($langs->trans("SetupSaved"), null, 'mesgs');
@@ -114,6 +120,13 @@ print '</td></tr>';
 
 print '<tr class="oddeven"><td>'.$langs->trans("DolitabPdfPlain").'</td><td>';
 print '<input type="checkbox" name="DOLITAB_PDF_PLAIN" value="1"'.(getDolGlobalInt('DOLITAB_PDF_PLAIN', 0) ? ' checked' : '').'>';
+print '</td></tr>';
+
+// Integration InfraSPack (optionnelle)
+print '<tr class="liste_titre"><td colspan="2">'.$langs->trans("DolitabInfraSPackSection").'</td></tr>';
+print '<tr class="oddeven"><td>'.$langs->trans("DolitabPdfHideVatColumn").'</td><td>';
+print '<input type="checkbox" name="DOLITAB_PDF_HIDE_VAT_COLUMN" value="1"'.(getDolGlobalInt('DOLITAB_PDF_HIDE_VAT_COLUMN') ? ' checked' : '').'>';
+print '<br><span class="opacitymedium">'.$langs->trans("DolitabPdfHideVatColumnHelp").'</span>';
 print '</td></tr>';
 
 print '</table>';

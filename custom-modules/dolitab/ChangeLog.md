@@ -1,5 +1,11 @@
 # ChangeLog — dolitab
 
+## 1.2.0 - 2026-08-31
+- PDF : sous-total optionnel par onglet et par sous-titre, en ligne separee
+  (colonne Total HT), actif par defaut. Titre d'onglet en texte simple souligne
+  (plus de bandeau plein). Nouvelle option site-wide pour masquer la colonne TVA
+  (integration InfraSPack). Aucun modele PDF modifie ni ajoute.
+
 ## 1.1.0 - 2026-08-29
 - PDF : onglets rendus en bandeaux de section colorés, sous-titres avec sous-total,
   sauts de page respectés, lignes regroupées par onglet (hook beforePDFCreation,
