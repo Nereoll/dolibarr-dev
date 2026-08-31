@@ -217,6 +217,7 @@ class Dolitab
 					'label' => self::label($l),
 					'color' => self::lineColor($l),
 					'pageBreak' => (bool) self::opt($l, 'dolitab_page_break'),
+					'subtotal' => self::subtotalEnabled($l),
 				);
 			}
 		}
@@ -350,38 +351,172 @@ class Dolitab
 	}
 
 	/**
-	 * Description formatee d'un marqueur pour le PDF.
+	 * Description formatee d'un marqueur pour le PDF (titre d'onglet ou sous-titre).
+	 * Ne porte plus de montant : le sous-total est une ligne synthetique separee,
+	 * voir pdfInsertSubtotalRows().
 	 *
-	 * @param  string $type      'tab' | 'subtitle'
-	 * @param  string $label     libelle brut
-	 * @param  float  $subtotal  sous-total (sous-titre uniquement) ; conditionne l'affichage du montant : a 0.0 le montant n'est pas rendu
-	 * @param  string $color     couleur hexa #RRGGBB
-	 * @param  string $amountFmt montant deja formate (chaine), '' si absent
-	 * @param  bool   $plain     true -> texte brut au lieu de HTML
+	 * @param  string $type  'tab' | 'subtitle'
+	 * @param  string $label libelle brut
+	 * @param  string $color couleur hexa #RRGGBB
+	 * @param  bool   $plain true -> texte brut au lieu de HTML
 	 * @return string
 	 */
-	public static function pdfMarkerHtml($type, $label, $subtotal, $color, $amountFmt, $plain)
+	public static function pdfMarkerHtml($type, $label, $color, $plain)
 	{
 		$label = trim((string) $label);
 		if (!self::isValidHexColor($color)) {
 			$color = self::DEFAULT_COLOR;
 		}
 		if ($type === self::TYPE_TAB) {
-			$text = self::mbStrtoupper($label);
 			if ($plain) {
-				return '=====  '.$text.'  =====';
+				return '=====  '.self::mbStrtoupper($label).'  =====';
 			}
-			return '<div style="background-color:'.$color.';color:#FFFFFF;font-weight:bold;font-size:11px;padding:2px 4px;">'
+			// style sobre : texte simple gras/italique/souligne, pas de bandeau plein
+			return '<div style="font-weight:bold;font-style:italic;border-bottom:0.5px solid '.$color.';color:'.$color.';">'
+				.self::escape($label).'</div>';
+		}
+		// subtitle : bandeau plein, libelle seul (le sous-total est une ligne a part)
+		if ($plain) {
+			return '> '.$label;
+		}
+		return '<div style="background-color:'.$color.';color:#FFFFFF;font-weight:bold;font-style:italic;padding:2px 4px;">'
+			.self::escape($label).'</div>';
+	}
+
+	/**
+	 * true si le sous-total PDF de ce marqueur (tab ou subtitle) doit s'afficher.
+	 * Une valeur absente (marqueur cree avant v2b) est traitee comme active.
+	 *
+	 * @param  object $line
+	 * @return bool
+	 */
+	public static function subtotalEnabled($line)
+	{
+		$v = self::opt($line, 'dolitab_pdf_subtotal');
+		if ($v === null || $v === '') {
+			return true;
+		}
+		return (int) $v !== 0;
+	}
+
+	/**
+	 * Description formatee d'une ligne de sous-total synthetique.
+	 *
+	 * @param  string $level 'tab' | 'subtitle'
+	 * @param  string $label libelle du marqueur parent
+	 * @param  string $color couleur hexa #RRGGBB du marqueur parent
+	 * @param  bool   $plain true -> texte brut au lieu de HTML
+	 * @return string
+	 */
+	public static function pdfSubtotalRowHtml($level, $label, $color, $plain)
+	{
+		$text = 'Sous-total '.trim((string) $label);
+		if ($plain) {
+			return '> '.$text;
+		}
+		if (!self::isValidHexColor($color)) {
+			$color = self::DEFAULT_COLOR;
+		}
+		if ($level === self::TYPE_TAB) {
+			// teinte soutenue (couleur brute du marqueur, texte blanc) : se distingue
+			// du sous-total de sous-titre.
+			return '<div style="background-color:'.$color.';color:#FFFFFF;font-weight:bold;font-style:italic;padding:2px 4px;">'
 				.self::escape($text).'</div>';
 		}
-		// subtitle
-		$showAmount = ($amountFmt !== '' && $subtotal != 0.0);
-		$suffix = $showAmount ? '   —   '.$amountFmt : '';
-		if ($plain) {
-			return '> '.$label.$suffix;
+		// sous-titre : teinte plus claire (melangee a du blanc), texte dans la couleur du marqueur.
+		$tint = self::lighten($color, 0.55);
+		return '<div style="background-color:'.$tint.';color:'.$color.';font-weight:bold;font-style:italic;padding:2px 4px;">'
+			.self::escape($text).'</div>';
+	}
+
+	/**
+	 * Melange une couleur hexa avec du blanc.
+	 *
+	 * @param  string $hex   #RRGGBB (suppose deja valide par l'appelant)
+	 * @param  float  $ratio 0 = couleur d'origine, 1 = blanc
+	 * @return string #RRGGBB
+	 */
+	private static function lighten($hex, $ratio)
+	{
+		$mix = function ($c) use ($ratio) {
+			return (int) round($c + (255 - $c) * $ratio);
+		};
+		$r = $mix(hexdec(substr($hex, 1, 2)));
+		$g = $mix(hexdec(substr($hex, 3, 2)));
+		$b = $mix(hexdec(substr($hex, 5, 2)));
+		return sprintf('#%02X%02X%02X', $r, $g, $b);
+	}
+
+	/**
+	 * Insere des lignes de sous-total synthetiques (non persistees) dans un
+	 * tableau deja regroupe par onglet (sortie de pdfLineOrder()) : une par
+	 * sous-titre dont dolitab_pdf_subtotal est actif (juste apres son contenu),
+	 * une par onglet dont dolitab_pdf_subtotal est actif (en fin de bloc,
+	 * agregeant tout le contenu de l'onglet, sous-titres compris).
+	 *
+	 * @param  array $ordered Sortie de pdfLineOrder()
+	 * @param  bool  $plain   true -> descriptions en texte brut
+	 * @return array
+	 */
+	public static function pdfInsertSubtotalRows(array $ordered, $plain = false)
+	{
+		$tabPos = self::tabPositions($ordered);
+		if (empty($tabPos)) {
+			return $ordered;
 		}
-		return '<div style="color:'.$color.';font-weight:bold;font-style:italic;border-bottom:0.5px solid '.$color.';">'
-			.self::escape($label).($showAmount ? ' &nbsp;—&nbsp; '.self::escape($amountFmt) : '').'</div>';
+
+		$out = array();
+		foreach ($tabPos as $tp) {
+			list($tabStart, $tabEnd) = self::blockRange($ordered, $tp);
+			$pendingSubtitlePos = null;
+			for ($i = $tabStart; $i < $tabEnd; $i++) {
+				$line = $ordered[$i];
+				if (self::isSubtitle($line)) {
+					if ($pendingSubtitlePos !== null) {
+						self::appendSubtotalRow($out, $ordered, $pendingSubtitlePos, $i, self::TYPE_SUBTITLE, $plain);
+					}
+					$pendingSubtitlePos = $i;
+				}
+				$out[] = $line;
+			}
+			if ($pendingSubtitlePos !== null) {
+				self::appendSubtotalRow($out, $ordered, $pendingSubtitlePos, $tabEnd, self::TYPE_SUBTITLE, $plain);
+			}
+			self::appendSubtotalRow($out, $ordered, $tp, $tabEnd, self::TYPE_TAB, $plain);
+		}
+		return $out;
+	}
+
+	/**
+	 * Ajoute a $out la ligne de sous-total du marqueur a $markerPos, si actif.
+	 *
+	 * @param  array  $out       (par reference) tableau de sortie en construction
+	 * @param  array  $lines     tableau source (pour le calcul de la somme)
+	 * @param  int    $markerPos position du marqueur (tab ou subtitle)
+	 * @param  int    $endPos    fin (exclusive) du contenu a sommer
+	 * @param  string $level     'tab' | 'subtitle'
+	 * @param  bool   $plain     true -> description en texte brut
+	 * @return void
+	 */
+	private static function appendSubtotalRow(array &$out, array $lines, $markerPos, $endPos, $level, $plain)
+	{
+		$marker = $lines[$markerPos];
+		if (!self::subtotalEnabled($marker)) {
+			return;
+		}
+		$amount = self::subtotalHT($lines, $markerPos + 1, $endPos);
+		$row = clone $marker;
+		$row->product_type = 9;
+		$row->qty = 1;
+		$row->subprice = 0;
+		$row->tva_tx = 0;
+		$row->total_tva = 0;
+		$row->total_ht = $amount;
+		$row->total_ttc = $amount;
+		$desc = self::pdfSubtotalRowHtml($level, self::label($marker), self::lineColor($marker), $plain);
+		$row->desc = $desc;
+		$row->description = $desc;
+		$out[] = $row;
 	}
 
 	/** Echappe pour insertion dans le HTML inline TCPDF. */
