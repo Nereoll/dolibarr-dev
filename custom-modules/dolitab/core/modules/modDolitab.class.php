@@ -57,7 +57,7 @@ class modDolitab extends DolibarrModules
 		$this->editor_name = '';
 		$this->editor_url = '';
 
-		$this->version = '1.1.0';
+		$this->version = '1.2.0';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'dolitab@dolitab';
 
@@ -101,6 +101,7 @@ class modDolitab extends DolibarrModules
 			array('DOLITAB_PAGEBREAK_DEFAULT', 'chaine', '1', 'Saut de page PDF par defaut pour un nouvel onglet', 0, 'current', 1),
 			array('DOLITAB_PDF_ENABLED', 'chaine', '1', 'Applique la mise en forme dolitab au PDF genere', 0, 'current', 1),
 			array('DOLITAB_PDF_PLAIN', 'chaine', '0', 'Marqueurs PDF en texte brut au lieu de bandeaux HTML colores', 0, 'current', 1),
+			array('DOLITAB_PDF_HIDE_VAT_COLUMN', 'chaine', '0', 'Masque la colonne TVA dans le PDF (integration InfraSPack, site-wide)', 0, 'current', 1),
 		);
 
 		$this->tabs = array();
@@ -147,6 +148,7 @@ class modDolitab extends DolibarrModules
 		$extrafields->addExtraField('dolitab_page_break', 'Dolitab - saut de page PDF', 'boolean', 103, 1, 'propaldet', 0, 0, '1', '', 1, '', 0);
 		// Appartenance explicite d'une ligne a un onglet (rowid de la ligne-marqueur 'tab').
 		$extrafields->addExtraField('dolitab_fk_tab', 'Dolitab - onglet de rattachement', 'int', 104, 11, 'propaldet', 0, 0, '', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_pdf_subtotal', 'Dolitab - afficher le sous-total PDF', 'boolean', 105, 1, 'propaldet', 0, 0, '1', '', 1, '', 0);
 		$extrafields->addExtraField('dolitab_filo', 'Dolitab - affichage inverse', 'boolean', 100, 1, 'propal', 0, 0, '0', '', 1, '', 0);
 
 		return $this->_init($sql, $options);

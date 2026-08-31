@@ -506,6 +506,7 @@ class Dolitab
 		}
 		$amount = self::subtotalHT($lines, $markerPos + 1, $endPos);
 		$row = clone $marker;
+		$row->dolitabSyntheticSubtotal = true; // ligne generee, jamais persistee ; a ignorer par toute passe de mise en forme ulterieure
 		$row->product_type = 9;
 		$row->qty = 1;
 		$row->subprice = 0;

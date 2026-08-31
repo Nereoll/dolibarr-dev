@@ -119,6 +119,8 @@ class ActionsDolitab
 				'subtitle' => $langs->transnoentitiesnoconv('DolitabSubtitleWord'),
 				'text' => $langs->transnoentitiesnoconv('DolitabTextWord'),
 				'subtotal' => $langs->transnoentitiesnoconv('DolitabSubtotal'),
+				'showsubtotal' => $langs->transnoentitiesnoconv('DolitabShowSubtotal'),
+				'hidesubtotal' => $langs->transnoentitiesnoconv('DolitabHideSubtotal'),
 				'newtab' => $langs->transnoentitiesnoconv('DolitabNewTabName'),
 				'newsubtitle' => $langs->transnoentitiesnoconv('DolitabNewSubtitleName'),
 				'newtabprompt' => $langs->transnoentitiesnoconv('DolitabNewTabPrompt'),
@@ -157,7 +159,7 @@ class ActionsDolitab
 	 * recreation de ce hook durant la requete). Aucune ecriture en base.
 	 * Ne touche jamais $hookmanager->resArray (utilise par InfraSPack).
 	 *
-	 * @param  array        $parameters  contient 'object' et 'outputlangs'
+	 * @param  array        $parameters  contient 'object'
 	 * @param  CommonObject $object
 	 * @param  string       $action
 	 * @param  HookManager  $hookmanager
@@ -165,8 +167,6 @@ class ActionsDolitab
 	 */
 	public function beforePDFCreation($parameters, &$object, &$action, $hookmanager)
 	{
-		global $conf, $langs;
-
 		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
 			return 0;
 		}
@@ -180,8 +180,6 @@ class ActionsDolitab
 			return 0;
 		}
 
-		$outputlangs = (isset($parameters['outputlangs']) && is_object($parameters['outputlangs']))
-			? $parameters['outputlangs'] : $langs;
 		$plain = (bool) getDolGlobalInt('DOLITAB_PDF_PLAIN', 0);
 		$defaultColor = getDolGlobalString('DOLITAB_DEFAULT_COLOR', Dolitab::DEFAULT_COLOR);
 
@@ -190,10 +188,18 @@ class ActionsDolitab
 		foreach ($ordered as $k => $l) {
 			$ordered[$k] = clone $l;
 		}
+
+		// Inserer les lignes de sous-total AVANT de reecrire les descriptions des
+		// marqueurs : Dolitab::label() lit ->description/->desc, qui doivent encore
+		// porter le libelle brut (pas le HTML du bandeau) a ce stade.
+		$ordered = Dolitab::pdfInsertSubtotalRows($ordered, $plain);
 		$n = count($ordered);
 
 		for ($i = 0; $i < $n; $i++) {
 			$line = $ordered[$i];
+			if (!empty($line->dolitabSyntheticSubtotal)) {
+				continue; // deja entierement mis en forme par pdfInsertSubtotalRows()
+			}
 			$type = Dolitab::dolitabType($line);
 			if ($type === null) {
 				continue;
@@ -216,11 +222,9 @@ class ActionsDolitab
 				if (!empty(Dolitab::opt($line, 'dolitab_page_break')) && $i > 0) {
 					$line->pagebreak = 1;
 				}
-				$desc = Dolitab::pdfMarkerHtml('tab', $label, 0.0, $color, '', $plain);
+				$desc = Dolitab::pdfMarkerHtml('tab', $label, $color, $plain);
 			} else { // subtitle
-				$sub = Dolitab::pdfSubtotalForSubtitle($ordered, $i);
-				$amount = price($sub, 0, $outputlangs, 1, -1, -1, $conf->currency);
-				$desc = Dolitab::pdfMarkerHtml('subtitle', $label, $sub, $color, $amount, $plain);
+				$desc = Dolitab::pdfMarkerHtml('subtitle', $label, $color, $plain);
 			}
 
 			// InfraSPack lit ->desc puis ->description
@@ -266,6 +270,87 @@ class ActionsDolitab
 	}
 
 	/**
+	 * Hooks pdf_getlineqty / pdf_getlinevatrate / pdf_getlineupexcltax /
+	 * pdf_getlineupwithtax / pdf_getlinetotalexcltax / pdf_getlinetotalwithtax
+	 * (contexte pdfgeneration) : le modele tiers ne verifie jamais product_type
+	 * dans le rendu de ces colonnes (style legacy : pas de suppression par ligne
+	 * basee sur le type, seul un flag global masque TOUTES les colonnes pour
+	 * TOUTES les lignes). Ces hooks sont le seul point d'extension par ligne
+	 * disponible sans forker le modele. Renvoient une chaine vide pour les
+	 * lignes-marqueurs et lignes de texte dolitab (product_type=9) ; laissent le
+	 * rendu standard pour la colonne Total HT/TTC des lignes de sous-total
+	 * synthetiques (elles portent un vrai montant a afficher).
+	 *
+	 * @param  array        $parameters  contient 'i' (index de la ligne dans object->lines)
+	 * @param  CommonObject $object      la propale (object->lines[i] est la ligne visee)
+	 * @param  string       $action
+	 * @param  HookManager  $hookmanager
+	 * @return int                      1 si la colonne est videe, 0 sinon (rendu standard)
+	 */
+	public function pdf_getlineqty($parameters, &$object, &$action, $hookmanager)
+	{
+		return $this->blankDolitabColumn($parameters, $object, $hookmanager, false);
+	}
+
+	/** @see self::pdf_getlineqty() */
+	public function pdf_getlinevatrate($parameters, &$object, &$action, $hookmanager)
+	{
+		return $this->blankDolitabColumn($parameters, $object, $hookmanager, false);
+	}
+
+	/** @see self::pdf_getlineqty() */
+	public function pdf_getlineupexcltax($parameters, &$object, &$action, $hookmanager)
+	{
+		return $this->blankDolitabColumn($parameters, $object, $hookmanager, false);
+	}
+
+	/** @see self::pdf_getlineqty() */
+	public function pdf_getlineupwithtax($parameters, &$object, &$action, $hookmanager)
+	{
+		return $this->blankDolitabColumn($parameters, $object, $hookmanager, false);
+	}
+
+	/** @see self::pdf_getlineqty() */
+	public function pdf_getlinetotalexcltax($parameters, &$object, &$action, $hookmanager)
+	{
+		return $this->blankDolitabColumn($parameters, $object, $hookmanager, true);
+	}
+
+	/** @see self::pdf_getlineqty() */
+	public function pdf_getlinetotalwithtax($parameters, &$object, &$action, $hookmanager)
+	{
+		return $this->blankDolitabColumn($parameters, $object, $hookmanager, true);
+	}
+
+	/**
+	 * @param  array        $parameters    contient 'i'
+	 * @param  CommonObject $object
+	 * @param  HookManager  $hookmanager
+	 * @param  bool         $isTotalColumn true pour Total HT/TTC : laisse le rendu standard
+	 *                                     sur les lignes de sous-total synthetiques
+	 * @return int
+	 */
+	private function blankDolitabColumn($parameters, &$object, $hookmanager, $isTotalColumn)
+	{
+		$i = isset($parameters['i']) ? (int) $parameters['i'] : -1;
+		if ($i < 0 || empty($object->lines[$i])) {
+			return 0;
+		}
+		$line = $object->lines[$i];
+		if ((int) (isset($line->product_type) ? $line->product_type : 0) !== 9) {
+			return 0; // pas une ligne pleine largeur dolitab : rendu standard
+		}
+		if (Dolitab::dolitabType($line) === null && empty($line->dolitabSyntheticSubtotal)) {
+			return 0; // ligne "titre" product_type=9 non geree par dolitab : rendu standard
+		}
+		if ($isTotalColumn && !empty($line->dolitabSyntheticSubtotal)) {
+			return 0; // ligne de sous-total : le vrai montant doit s'afficher
+		}
+		$hookmanager->resPrint = '';
+		return 1;
+	}
+
+	/**
 	 * Hook printObjectLine : rendu personnalise des lignes-marqueurs (onglet / sous-titre).
 	 *
 	 * @param  array        $parameters  Contexte du hook (contient 'line')
@@ -302,6 +387,7 @@ class ActionsDolitab
 
 		$dolitabColor = Dolitab::lineColor($line);
 		$dolitabPageBreak = (bool) Dolitab::opt($line, 'dolitab_page_break');
+		$dolitabSubtotal = Dolitab::subtotalEnabled($line);
 		$dolitabEditable = (isset($object->statut) && $object->statut == 0) && $user->hasRight('propal', 'creer');
 
 		// Important : le template ecrit directement dans le flux de sortie.
@@ -330,7 +416,7 @@ class ActionsDolitab
 			return 0;
 		}
 
-		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_addtext', 'dolitab_renamemarker', 'dolitab_edittext', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_togglefilo', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
+		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_addtext', 'dolitab_renamemarker', 'dolitab_edittext', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_setsubtotal', 'dolitab_togglefilo', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
 		if (!in_array($action, $handled, true)) {
 			return 0;
 		}
@@ -406,6 +492,18 @@ class ActionsDolitab
 			$line = $this->findLine($object, $lineid);
 			if ($line && Dolitab::isTab($line)) {
 				$this->setExtraField($lineid, 'dolitab_page_break', $val);
+				$this->reloadLines($object);
+			}
+			$action = '';
+			return 1;
+		}
+
+		if ($action === 'dolitab_setsubtotal') {
+			$lineid = GETPOSTINT('lineid');
+			$val = GETPOSTINT('value') ? 1 : 0;
+			$line = $this->findLine($object, $lineid);
+			if ($line && Dolitab::isMarker($line)) {
+				$this->setExtraField($lineid, 'dolitab_pdf_subtotal', $val);
 				$this->reloadLines($object);
 			}
 			$action = '';
@@ -648,8 +746,14 @@ class ActionsDolitab
 			if ($type === Dolitab::TYPE_TAB) {
 				$pline->array_options['options_dolitab_color'] = getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#4F81BD');
 				$pline->array_options['options_dolitab_page_break'] = getDolGlobalInt('DOLITAB_PAGEBREAK_DEFAULT', 1) ? 1 : 0;
-			} elseif ($fkTab > 0) {
-				$pline->array_options['options_dolitab_fk_tab'] = (int) $fkTab;
+				$pline->array_options['options_dolitab_pdf_subtotal'] = 1;
+			} else {
+				if ($type === Dolitab::TYPE_SUBTITLE) {
+					$pline->array_options['options_dolitab_pdf_subtotal'] = 1;
+				}
+				if ($fkTab > 0) {
+					$pline->array_options['options_dolitab_fk_tab'] = (int) $fkTab;
+				}
 			}
 			$pline->insertExtraFields();
 		}
