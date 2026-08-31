@@ -96,12 +96,14 @@ class ActionsDolitab
 		// Onglets + appartenance de chaque ligne, calcules server-side.
 		$tabs = array();
 		$membership = array();
+		$subtotalMembers = array();
 		if (!empty($GLOBALS['object']) && is_object($GLOBALS['object'])
 			&& isset($GLOBALS['object']->element) && $GLOBALS['object']->element === 'propal'
 			&& !empty($GLOBALS['object']->lines) && is_array($GLOBALS['object']->lines)) {
 			$lines = $GLOBALS['object']->lines;
 			$tabs = Dolitab::tabList($lines);
 			$membership = Dolitab::resolveMembership($lines);
+			$subtotalMembers = Dolitab::screenSubtotalMembers($lines);
 		}
 
 		$cfg = array(
@@ -111,6 +113,7 @@ class ActionsDolitab
 			'defaultColor' => getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#A9C9E3'),
 			'tabs' => $tabs,
 			'membership' => (object) $membership, // objet JSON {lineId: tabId}
+			'subtotalMembers' => (object) $subtotalMembers, // objet JSON {lineId: {included, color}}
 			'i18n' => array(
 				'infos' => $langs->transnoentitiesnoconv('DolitabTabInfos'),
 				'filo' => $langs->transnoentitiesnoconv('DolitabFilo'),
@@ -120,6 +123,8 @@ class ActionsDolitab
 				'subtotal' => $langs->transnoentitiesnoconv('DolitabSubtotal'),
 				'showsubtotal' => $langs->transnoentitiesnoconv('DolitabShowSubtotal'),
 				'hidesubtotal' => $langs->transnoentitiesnoconv('DolitabHideSubtotal'),
+				'includeline' => $langs->transnoentitiesnoconv('DolitabIncludeInSubtotal'),
+				'excludeline' => $langs->transnoentitiesnoconv('DolitabExcludeFromSubtotal'),
 				'newtab' => $langs->transnoentitiesnoconv('DolitabNewTabName'),
 				'newsubtitle' => $langs->transnoentitiesnoconv('DolitabNewSubtitleName'),
 				'newtabprompt' => $langs->transnoentitiesnoconv('DolitabNewTabPrompt'),
@@ -139,7 +144,7 @@ class ActionsDolitab
 		);
 
 		$base = dol_buildpath('/dolitab', 1);
-		$v = '1.2.1';
+		$v = '1.3.0';
 		$out = "\n<!-- dolitab -->\n";
 		$out .= '<link rel="stylesheet" type="text/css" href="'.$base.'/css/dolitab.css?v='.$v.'">'."\n";
 		$out .= '<script>window.DOLITAB_CONFIG='.json_encode($cfg).';</script>'."\n";
@@ -166,6 +171,8 @@ class ActionsDolitab
 	 */
 	public function beforePDFCreation($parameters, &$object, &$action, $hookmanager)
 	{
+		global $langs;
+
 		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
 			return 0;
 		}
@@ -179,6 +186,7 @@ class ActionsDolitab
 			return 0;
 		}
 
+		$langs->load('dolitab@dolitab');
 		$plain = (bool) getDolGlobalInt('DOLITAB_PDF_PLAIN', 0);
 		$defaultColor = getDolGlobalString('DOLITAB_DEFAULT_COLOR', Dolitab::DEFAULT_COLOR);
 
@@ -188,16 +196,34 @@ class ActionsDolitab
 			$ordered[$k] = clone $l;
 		}
 
-		// Inserer les lignes de sous-total AVANT de reecrire les descriptions des
-		// marqueurs : Dolitab::label() lit ->description/->desc, qui doivent encore
-		// porter le libelle brut (pas le HTML du bandeau) a ce stade.
-		$ordered = Dolitab::pdfInsertSubtotalRows($ordered, $plain);
+		// Etape 1 : calculs a partir des donnees BRUTES (couleurs, libelles,
+		// total_ht pas encore mutes), AVANT toute insertion de ligne
+		// synthetique -- pdfRowFillMap() lirait mal le decoupage par onglet si
+		// la ligne de sous-total d'onglet (qui partage l'id de son marqueur)
+		// existait deja. Voir Dolitab::pdfInsertTabSubtotalRows() pour le detail.
+		$amountsBySubtitle = $this->subtotalAmountsBySubtitle($ordered, $langs);
+		$fillMap = Dolitab::pdfRowFillMap($ordered);
+		foreach ($ordered as $l) {
+			if (isset($fillMap[$l->id])) {
+				$l->dolitabPdfFillColor = $fillMap[$l->id];
+			}
+		}
+
+		// Etape 2 : insertion des lignes de sous-total d'onglet -- ENCORE avant
+		// la reecriture des descriptions de marqueurs (meme contrainte qu'en
+		// v2b : cette etape lit Dolitab::label() sur le marqueur d'onglet, qui
+		// doit encore porter son libelle brut, pas le HTML de son bandeau).
+		// Chaque ligne synthetique recoit son propre dolitabPdfFillColor
+		// directement a sa creation (id partage avec son marqueur source).
+		$ordered = Dolitab::pdfInsertTabSubtotalRows($ordered, $plain);
 		$n = count($ordered);
 
+		// Etape 3 : reecriture des descriptions de marqueurs -- saute les
+		// lignes synthetiques, deja entierement mises en forme a l'etape 2.
 		for ($i = 0; $i < $n; $i++) {
 			$line = $ordered[$i];
 			if (!empty($line->dolitabSyntheticSubtotal)) {
-				continue; // deja entierement mis en forme par pdfInsertSubtotalRows()
+				continue;
 			}
 			$type = Dolitab::dolitabType($line);
 			if ($type === null) {
@@ -223,7 +249,8 @@ class ActionsDolitab
 				}
 				$desc = Dolitab::pdfMarkerHtml('tab', $label, $color, $plain);
 			} else { // subtitle
-				$desc = Dolitab::pdfMarkerHtml('subtitle', $label, $color, $plain);
+				$amountFmt = isset($amountsBySubtitle[(int) $line->id]) ? $amountsBySubtitle[(int) $line->id] : null;
+				$desc = Dolitab::pdfMarkerHtml('subtitle', $label, $color, $plain, $amountFmt);
 			}
 
 			// InfraSPack lit ->desc puis ->description
@@ -234,6 +261,29 @@ class ActionsDolitab
 		self::$dolitabSavedLinesByPropal[(int) $object->id] = $object->lines;
 		$object->lines = $ordered;
 		return 0;
+	}
+
+	/**
+	 * Montant deja formate du sous-total de chaque sous-titre actif.
+	 *
+	 * @param  array     $lines        Sortie de pdfLineOrder() (avant toute mutation/insertion)
+	 * @param  Translate $outputlangs
+	 * @return array<int,string>       lineid du sous-titre => montant formate
+	 */
+	private function subtotalAmountsBySubtitle(array $lines, $outputlangs)
+	{
+		global $conf;
+		$tree = Dolitab::buildTree($lines);
+		$out = array();
+		foreach ($tree['tabs'] as $tab) {
+			foreach ($tab['groups'] as $g) {
+				if ($g['subtitleLineid'] === null || empty($g['subtotalEnabled'])) {
+					continue;
+				}
+				$out[$g['subtitleLineid']] = price($g['subtotalHT'], 0, $outputlangs, 1, -1, -1, $conf->currency);
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -265,6 +315,49 @@ class ActionsDolitab
 			$propal->lines = self::$dolitabSavedLinesByPropal[$pid];
 			unset(self::$dolitabSavedLinesByPropal[$pid]);
 		}
+		return 0;
+	}
+
+	/**
+	 * Hook pdf_writelinedesc (contexte pdfgeneration) : dessine un rectangle de
+	 * fond PLEINE LARGEUR derriere une ligne, juste avant que sa description
+	 * (et, un peu plus loin dans la boucle du modele, ses colonnes Qte/PU
+	 * HT/Total HT) ne soit ecrite -- bon ordre de calque sans avoir besoin
+	 * d'intercepter ces colonnes. Ne fait QUE du dessin : ne touche jamais
+	 * $hookmanager->resPrint ni $action, le texte continue de s'ecrire
+	 * normalement par-dessus (cf. Dolitab::pdfRowFillMap()/dolitabPdfFillColor).
+	 *
+	 * @param  array        $parameters  contient 'i', 'pdf', 'posy', 'h'
+	 * @param  CommonObject $object      la propale (object->lines[i] est la ligne visee)
+	 * @param  string       $action
+	 * @param  HookManager  $hookmanager
+	 * @return int                       toujours 0 (jamais de prise en charge du texte)
+	 */
+	public function pdf_writelinedesc($parameters, &$object, &$action, $hookmanager)
+	{
+		$i = isset($parameters['i']) ? (int) $parameters['i'] : -1;
+		if ($i < 0 || empty($object->lines[$i])) {
+			return 0;
+		}
+		$line = $object->lines[$i];
+		$color = isset($line->dolitabPdfFillColor) ? $line->dolitabPdfFillColor : '';
+		if (!Dolitab::isValidHexColor($color)) {
+			return 0;
+		}
+		$pdf = isset($parameters['pdf']) ? $parameters['pdf'] : null;
+		if (!is_object($pdf) || !method_exists($pdf, 'RoundedRect') || !method_exists($pdf, 'getMargins')) {
+			return 0;
+		}
+		$y = isset($parameters['posy']) ? $parameters['posy'] : null;
+		$h = isset($parameters['h']) ? $parameters['h'] : null;
+		if ($y === null || $h === null) {
+			return 0;
+		}
+		$margins = $pdf->getMargins();
+		$x = $margins['left'];
+		$w = $pdf->getPageWidth() - $margins['left'] - $margins['right'];
+		list($r, $g, $b) = Dolitab::hexToRgb($color);
+		$pdf->RoundedRect($x, $y, $w, $h, 0.001, '1111', 'F', array(), array($r, $g, $b));
 		return 0;
 	}
 
@@ -360,7 +453,7 @@ class ActionsDolitab
 	 */
 	public function printObjectLine($parameters, &$object, &$action, $hookmanager)
 	{
-		global $langs, $user;
+		global $langs, $user, $conf;
 
 		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
 			return 0;
@@ -389,6 +482,22 @@ class ActionsDolitab
 		$dolitabSubtotal = Dolitab::subtotalEnabled($line);
 		$dolitabEditable = (isset($object->statut) && $object->statut == 0) && $user->hasRight('propal', 'creer');
 
+		// Montant inline du sous-titre "sous-total" (v2c) : recalcule a chaque
+		// rendu de ligne, a partir des lignes REELLES de l'ecran (pas des clones
+		// PDF) -- coherent avec Dolitab::screenSubtotalMembers() utilise par le JS.
+		$dolitabAmountFmt = null;
+		if ($dolitabType === Dolitab::TYPE_SUBTITLE && $dolitabSubtotal) {
+			$tree = Dolitab::buildTree(isset($object->lines) ? $object->lines : array());
+			foreach ($tree['tabs'] as $tab) {
+				foreach ($tab['groups'] as $g) {
+					if ($g['subtitleLineid'] === (int) $line->id) {
+						$dolitabAmountFmt = price($g['subtotalHT'], 0, $langs, 1, -1, -1, $conf->currency);
+						break 2;
+					}
+				}
+			}
+		}
+
 		// Important : le template ecrit directement dans le flux de sortie.
 		// L'appelant printObjectLines() n'imprime PAS $hookmanager->resPrint apres
 		// un hook printObjectLine non vide (il saute juste le rendu par defaut).
@@ -415,7 +524,7 @@ class ActionsDolitab
 			return 0;
 		}
 
-		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_addtext', 'dolitab_renamemarker', 'dolitab_edittext', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_setsubtotal', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
+		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_addtext', 'dolitab_renamemarker', 'dolitab_edittext', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_setsubtotal', 'dolitab_setlineexclude', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
 		if (!in_array($action, $handled, true)) {
 			return 0;
 		}
@@ -503,6 +612,18 @@ class ActionsDolitab
 			$line = $this->findLine($object, $lineid);
 			if ($line && Dolitab::isMarker($line)) {
 				$this->setExtraField($lineid, 'dolitab_pdf_subtotal', $val);
+				$this->reloadLines($object);
+			}
+			$action = '';
+			return 1;
+		}
+
+		if ($action === 'dolitab_setlineexclude') {
+			$lineid = GETPOSTINT('lineid');
+			$val = GETPOSTINT('value') ? 1 : 0;
+			$line = $this->findLine($object, $lineid);
+			if ($line && !Dolitab::isMarker($line)) {
+				$this->setExtraField($lineid, 'dolitab_subtotal_exclude', $val);
 				$this->reloadLines($object);
 			}
 			$action = '';

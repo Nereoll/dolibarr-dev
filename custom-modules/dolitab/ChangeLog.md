@@ -1,5 +1,23 @@
 # ChangeLog — dolitab
 
+## 1.3.0 - 2026-08-31
+- Sous-total de sous-titre : le rédacteur peut désormais exclure une ligne
+  précise du calcul (nouvel extrafield `dolitab_subtotal_exclude`), utile pour
+  laisser des lignes "orphelines" (pas seulement en début de section, comme en
+  v2b, mais n'importe où — typiquement en fin). Coexiste avec le découpage
+  implicite existant (avant le sous-titre suivant), qui reste le comportement
+  par défaut.
+- Le sous-total de sous-titre n'est plus une ligne PDF séparée : son montant
+  s'affiche désormais directement sur le bandeau du sous-titre, à l'écran et
+  dans le PDF, et les lignes comptées reçoivent un fond de la même teinte
+  (écran et PDF). Le sous-total d'**onglet** est inchangé (ligne séparée,
+  agrège tout, ignore les exclusions de ligne).
+- Bandeaux onglet/sous-titre et ligne de sous-total d'onglet en **pleine
+  largeur** dans le PDF (nouveau hook InfraSPack `pdf_writelinedesc`, aucun
+  fork) — le fond HTML existant est conservé en parallèle, donc pas de
+  régression si ce hook ne se déclenche pas (autre modèle PDF, InfraSPack
+  désactivé).
+
 ## 1.2.1 - 2026-08-31
 - Correctif : l'affichage inversé (FILO) n'est plus stocké en extrafield `propal`
   (supprimé de `init()`, et supprimé automatiquement des installs existantes à la

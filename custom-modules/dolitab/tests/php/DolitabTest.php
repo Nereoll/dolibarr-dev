@@ -345,27 +345,117 @@ final class DolitabTest extends TestCase
 		$this->assertFalse(Dolitab::subtotalEnabled($line));
 	}
 
-	public function testPdfSubtotalRowHtmlTabAndSubtitleShades()
+	public function testPdfMarkerHtmlSubtitleWithAmountInline()
 	{
-		$tab = Dolitab::pdfSubtotalRowHtml('tab', 'Salle A', '#E8A33D', false);
+		$sub = Dolitab::pdfMarkerHtml('subtitle', 'Sonorisation', '#4F81BD', false, '1 234,56 €');
+		$this->assertStringContainsString('Sonorisation — 1 234,56 €', $sub);
+	}
+
+	public function testPdfMarkerHtmlSubtitlePlainWithAmountInline()
+	{
+		$sub = Dolitab::pdfMarkerHtml('subtitle', 'Sonorisation', '#4F81BD', true, '1 234,56 €');
+		$this->assertSame('> Sonorisation — 1 234,56 €', $sub);
+	}
+
+	public function testPdfMarkerHtmlSubtitleNullAmountOmitsSuffix()
+	{
+		$sub = Dolitab::pdfMarkerHtml('subtitle', 'Sonorisation', '#4F81BD', false, null);
+		$this->assertStringNotContainsString('—', $sub);
+	}
+
+	public function testPdfMarkerHtmlTabIgnoresAmountParam()
+	{
+		$tab = Dolitab::pdfMarkerHtml('tab', 'Salle A', '#4F81BD', false, '999,00 €');
+		$this->assertStringNotContainsString('999,00', $tab);
+	}
+
+	public function testSubtotalExcludedDefaultsFalseWhenUnset()
+	{
+		$line = L(array('total_ht' => 10.0));
+		$this->assertFalse(Dolitab::subtotalExcluded($line));
+	}
+
+	public function testSubtotalExcludedTrueWhenExplicitlyOne()
+	{
+		$line = L(array('array_options' => opt(array('dolitab_subtotal_exclude' => 1))));
+		$this->assertTrue(Dolitab::subtotalExcluded($line));
+	}
+
+	public function testSubtotalExcludedFalseWhenExplicitlyZero()
+	{
+		$line = L(array('array_options' => opt(array('dolitab_subtotal_exclude' => 0))));
+		$this->assertFalse(Dolitab::subtotalExcluded($line));
+	}
+
+	public function testBuildTreeSeparatesIncludedAndExcludedLines()
+	{
+		$lines = array(
+			L(array('id' => 10, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 11, 'description' => 'Sono', 'array_options' => opt(array(
+				'dolitab_type' => 'subtitle', 'dolitab_color' => '#4F81BD',
+			)))),
+			L(array('id' => 12, 'total_ht' => 100.0)),
+			L(array('id' => 13, 'total_ht' => 40.0, 'array_options' => opt(array('dolitab_subtotal_exclude' => 1)))),
+		);
+		$tree = Dolitab::buildTree($lines);
+		$g = $tree['tabs'][0]['groups'][1]; // groupe "Sono"
+		$this->assertSame('#4F81BD', $g['color']);
+		$this->assertTrue($g['subtotalEnabled']);
+		$this->assertCount(1, $g['includedLines']);
+		$this->assertCount(1, $g['excludedLines']);
+		$this->assertSame(12, $g['includedLines'][0]->id);
+		$this->assertSame(13, $g['excludedLines'][0]->id);
+		$this->assertSame(100.0, $g['subtotalHT']); // exclut la ligne 13
+	}
+
+	public function testBuildTreeIgnoresTextMarkerLinesEntirely()
+	{
+		// Regression : une ligne de texte libre dolitab au milieu d'un groupe
+		// n'a ni colonne Total HT ni case a cocher a l'ecran -- elle ne doit
+		// jamais apparaitre dans lines/includedLines/excludedLines, ni compter
+		// dans le sous-total.
+		$lines = array(
+			L(array('id' => 10, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 11, 'array_options' => opt(array('dolitab_type' => 'subtitle', 'dolitab_color' => '#4F81BD')))),
+			L(array('id' => 12, 'total_ht' => 100.0)),
+			L(array('id' => 13, 'array_options' => opt(array('dolitab_type' => 'text')))),
+		);
+		$g = Dolitab::buildTree($lines)['tabs'][0]['groups'][1];
+		$this->assertCount(1, $g['lines']);
+		$this->assertCount(1, $g['includedLines']);
+		$this->assertSame(12, $g['includedLines'][0]->id);
+		$this->assertSame(100.0, $g['subtotalHT']);
+	}
+
+	public function testBuildTreePretabGroupHasNoSubtotal()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'total_ht' => 20.0)), // groupe implicite (avant le 1er sous-titre)
+		);
+		$tree = Dolitab::buildTree($lines);
+		$g0 = $tree['tabs'][0]['groups'][0];
+		$this->assertNull($g0['subtitleLineid']);
+		$this->assertSame('', $g0['color']);
+		$this->assertFalse($g0['subtotalEnabled']);
+		$this->assertCount(1, $g0['includedLines']);
+	}
+
+	public function testPdfTabSubtotalRowHtml()
+	{
+		$tab = Dolitab::pdfTabSubtotalRowHtml('Salle A', '#E8A33D', false);
 		$this->assertStringContainsString('background-color:#E8A33D', $tab);
-		// texte noir ou blanc choisi selon le contraste le plus favorable sur #E8A33D (orange clair)
 		$this->assertStringContainsString('color:'.Dolitab::readableTextColor('#E8A33D'), $tab);
 		$this->assertStringContainsString('Sous-total Salle A', $tab);
-
-		$sub = Dolitab::pdfSubtotalRowHtml('subtitle', 'Sonorisation', '#4F81BD', false);
-		$this->assertStringContainsString('Sous-total Sonorisation', $sub);
-		// teinte melangee au blanc : jamais la couleur brute en fond pour un sous-titre
-		$this->assertStringNotContainsString('background-color:#4F81BD;', $sub);
 	}
 
-	public function testPdfSubtotalRowHtmlPlain()
+	public function testPdfTabSubtotalRowHtmlPlain()
 	{
-		$out = Dolitab::pdfSubtotalRowHtml('subtitle', 'Sonorisation', '#4F81BD', true);
-		$this->assertSame('> Sous-total Sonorisation', $out);
+		$out = Dolitab::pdfTabSubtotalRowHtml('Salle A', '#4F81BD', true);
+		$this->assertSame('> Sous-total Salle A', $out);
 	}
 
-	public function testPdfInsertSubtotalRowsBothLevels()
+	public function testPdfInsertTabSubtotalRowsAggregatesWholeBlock()
 	{
 		$lines = array(
 			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
@@ -373,54 +463,51 @@ final class DolitabTest extends TestCase
 			L(array('id' => 3, 'total_ht' => 100.0)),
 			L(array('id' => 4, 'total_ht' => 25.0)),
 		);
-		$out = Dolitab::pdfInsertSubtotalRows($lines);
-		// id1, id2, id3, id4, SUB(sous-titre, 125), SUB(onglet, 125)
-		$this->assertCount(6, $out);
+		$out = Dolitab::pdfInsertTabSubtotalRows($lines);
+		// id1, id2, id3, id4, SUB(onglet, 125) -- plus de ligne de sous-total de sous-titre (v2c)
+		$this->assertCount(5, $out);
 		$this->assertSame(125.0, $out[4]->total_ht);
-		$this->assertSame(125.0, $out[5]->total_ht);
 		$this->assertStringContainsString('Sous-total', $out[4]->description);
 	}
 
-	public function testPdfInsertSubtotalRowsSubtitleDisabledStillAggregatesInTab()
+	public function testPdfInsertTabSubtotalRowsIgnoresSubtitleToggleAndLineExclusion()
 	{
 		$lines = array(
 			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
 			L(array('id' => 2, 'array_options' => opt(array('dolitab_type' => 'subtitle', 'dolitab_pdf_subtotal' => 0)))),
-			L(array('id' => 3, 'total_ht' => 60.0)),
+			L(array('id' => 3, 'total_ht' => 60.0, 'array_options' => opt(array('dolitab_subtotal_exclude' => 1)))),
 		);
-		$out = Dolitab::pdfInsertSubtotalRows($lines);
-		// pas de ligne de sous-total pour le sous-titre desactive, seulement celle de l'onglet
+		$out = Dolitab::pdfInsertTabSubtotalRows($lines);
+		// une seule ligne synthetique (celle de l'onglet) ; elle agrege TOUT le
+		// bloc, y compris une ligne exclue du sous-total de sous-titre
+		// (l'exclusion ne s'applique qu'a ce niveau-la, jamais au total d'onglet).
 		$this->assertCount(4, $out);
 		$this->assertSame(60.0, $out[3]->total_ht);
 	}
 
-	public function testPdfInsertSubtotalRowsEmptySubtitle()
+	public function testPdfInsertTabSubtotalRowsDisabledTabProducesNoRow()
 	{
 		$lines = array(
 			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab', 'dolitab_pdf_subtotal' => 0)))),
-			L(array('id' => 2, 'array_options' => opt(array('dolitab_type' => 'subtitle')))),
-			L(array('id' => 3, 'array_options' => opt(array('dolitab_type' => 'subtitle')))), // suit immediatement id=2 : contenu vide
+			L(array('id' => 2, 'total_ht' => 15.0)),
 		);
-		$out = Dolitab::pdfInsertSubtotalRows($lines);
-		// id1, id2, SUB(id2, 0.0), id3, SUB(id3, 0.0) -- pas de sous-total d'onglet (desactive)
-		$this->assertCount(5, $out);
-		$this->assertSame(0.0, $out[2]->total_ht);
-		$this->assertSame(3, $out[3]->id);
+		$out = Dolitab::pdfInsertTabSubtotalRows($lines);
+		$this->assertCount(2, $out); // aucune ligne synthetique
 	}
 
-	public function testPdfInsertSubtotalRowsDefaultEnabledWhenExtrafieldAbsent()
+	public function testPdfInsertTabSubtotalRowsDefaultEnabledWhenExtrafieldAbsent()
 	{
 		// dolitab_pdf_subtotal absent (devis cree avant v2b) -> traite comme actif
 		$lines = array(
 			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
 			L(array('id' => 2, 'total_ht' => 10.0)),
 		);
-		$out = Dolitab::pdfInsertSubtotalRows($lines);
+		$out = Dolitab::pdfInsertTabSubtotalRows($lines);
 		$this->assertCount(3, $out);
 		$this->assertSame(10.0, $out[2]->total_ht);
 	}
 
-	public function testPdfInsertSubtotalRowsMultipleSubtitlesTabLast()
+	public function testPdfInsertTabSubtotalRowsMultipleSubtitlesAggregatedInOneTabRow()
 	{
 		$lines = array(
 			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
@@ -429,28 +516,169 @@ final class DolitabTest extends TestCase
 			L(array('id' => 4, 'array_options' => opt(array('dolitab_type' => 'subtitle')))),
 			L(array('id' => 5, 'total_ht' => 20.0)),
 		);
-		$out = Dolitab::pdfInsertSubtotalRows($lines);
-		// id1, id2, id3, SUB(sous-titre 1, 10), id4, id5, SUB(sous-titre 2, 20), SUB(onglet, 30)
-		$this->assertCount(8, $out);
-		$this->assertSame(10.0, $out[3]->total_ht);
-		$this->assertSame(4, $out[4]->id);
-		$this->assertSame(20.0, $out[6]->total_ht);
-		$this->assertSame(30.0, $out[7]->total_ht); // agrege les deux sous-titres
+		$out = Dolitab::pdfInsertTabSubtotalRows($lines);
+		// id1, id2, id3, id4, id5, SUB(onglet, 30) -- agrege les deux sous-titres en une seule ligne
+		$this->assertCount(6, $out);
+		$this->assertSame(30.0, $out[5]->total_ht);
 	}
 
-	public function testPdfInsertSubtotalRowsNoTabsUnchanged()
+	public function testPdfInsertTabSubtotalRowsNoTabsUnchanged()
 	{
 		$lines = array(L(array('id' => 1)), L(array('id' => 2)));
-		$this->assertSame($lines, Dolitab::pdfInsertSubtotalRows($lines));
+		$this->assertSame($lines, Dolitab::pdfInsertTabSubtotalRows($lines));
 	}
 
-	public function testPdfInsertSubtotalRowsPlainMode()
+	public function testPdfInsertTabSubtotalRowsPlainMode()
 	{
 		$lines = array(
 			L(array('id' => 1, 'description' => 'Salle A', 'array_options' => opt(array('dolitab_type' => 'tab')))),
 			L(array('id' => 2, 'total_ht' => 5.0)),
 		);
-		$out = Dolitab::pdfInsertSubtotalRows($lines, true);
+		$out = Dolitab::pdfInsertTabSubtotalRows($lines, true);
 		$this->assertSame('> Sous-total Salle A', $out[2]->description);
+	}
+
+	public function testPdfInsertTabSubtotalRowsStampsFillColorDirectly()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab', 'dolitab_color' => '#E8A33D')))),
+			L(array('id' => 2, 'total_ht' => 10.0)),
+		);
+		$out = Dolitab::pdfInsertTabSubtotalRows($lines);
+		$this->assertSame('#E8A33D', $out[2]->dolitabPdfFillColor);
+	}
+
+	public function testPdfInsertTabSubtotalRowsStampsDefaultColorWhenTabHasNoExplicitColor()
+	{
+		// Regression : meme bug que pour le sous-titre (testPdfRowFillMapFallsBackToDefaultColorWhenSubtitleHasNoExplicitColor).
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))), // pas de couleur
+			L(array('id' => 2, 'total_ht' => 10.0)),
+		);
+		$out = Dolitab::pdfInsertTabSubtotalRows($lines);
+		$this->assertSame(Dolitab::DEFAULT_COLOR, $out[2]->dolitabPdfFillColor);
+	}
+
+	public function testPdfRowFillMapCalledAfterInsertionWouldMisreadBlocks()
+	{
+		// Documente pourquoi l'ordre impose dans beforePDFCreation() (pdfRowFillMap()
+		// AVANT pdfInsertTabSubtotalRows(), jamais apres) est obligatoire : le clone
+		// synthetique partage l'id de son marqueur d'onglet -- buildTree() le voit
+		// comme un second onglet et coupe le bloc en deux.
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab', 'dolitab_color' => '#4F81BD')))),
+			L(array('id' => 2, 'array_options' => opt(array('dolitab_type' => 'subtitle', 'dolitab_color' => '#E8A33D')))),
+			L(array('id' => 3, 'total_ht' => 100.0)),
+		);
+		$withSynthetic = Dolitab::pdfInsertTabSubtotalRows($lines);
+		$tree = Dolitab::buildTree($withSynthetic);
+		// le clone synthetique (id=1, en derniere position) est vu comme un
+		// second onglet vide -> deux entrees dans tabs au lieu d'une.
+		$this->assertCount(2, $tree['tabs']);
+	}
+
+	public function testHexToRgb()
+	{
+		$this->assertSame(array(79, 129, 189), Dolitab::hexToRgb('#4F81BD'));
+		$this->assertSame(array(0, 0, 0), Dolitab::hexToRgb('#000000'));
+		$this->assertSame(array(255, 255, 255), Dolitab::hexToRgb('#ffffff')); // insensible a la casse
+	}
+
+	public function testPdfRowFillMap()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab', 'dolitab_color' => '#E8A33D')))),
+			L(array('id' => 2, 'array_options' => opt(array('dolitab_type' => 'subtitle', 'dolitab_color' => '#4F81BD')))),
+			L(array('id' => 3, 'total_ht' => 100.0)),
+			L(array('id' => 4, 'total_ht' => 40.0, 'array_options' => opt(array('dolitab_subtotal_exclude' => 1)))),
+		);
+		$fill = Dolitab::pdfRowFillMap($lines);
+
+		$this->assertArrayNotHasKey(1, $fill); // marqueur 'tab' : jamais de fill (style "sobre" v2b conserve)
+		$this->assertSame('#4F81BD', $fill[2]); // marqueur 'subtitle' : sa propre couleur
+		$this->assertSame('#B0C6E1', $fill[3]); // ligne incluse : teinte claire (lighten('#4F81BD', 0.55))
+		$this->assertArrayNotHasKey(4, $fill); // ligne exclue : pas de fill
+	}
+
+	public function testPdfRowFillMapSubtitleDisabledKeepsBandeauButNoMemberFill()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'array_options' => opt(array(
+				'dolitab_type' => 'subtitle', 'dolitab_color' => '#E8A33D', 'dolitab_pdf_subtotal' => 0,
+			)))),
+			L(array('id' => 3, 'total_ht' => 10.0)),
+		);
+		$fill = Dolitab::pdfRowFillMap($lines);
+		$this->assertSame('#E8A33D', $fill[2]); // le bandeau reste colore meme sous-total desactive
+		$this->assertArrayNotHasKey(3, $fill);  // pas de surlignage sur ses lignes
+	}
+
+	public function testPdfRowFillMapFallsBackToDefaultColorWhenSubtitleHasNoExplicitColor()
+	{
+		// Regression : un sous-titre sans dolitab_color explicite (jamais
+		// recolore, cas courant) doit quand meme recevoir un fill, sinon le
+		// rectangle natif pleine largeur ne se dessine jamais alors que le
+		// bandeau HTML, lui, s'affiche bien (avec la couleur par defaut).
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'array_options' => opt(array('dolitab_type' => 'subtitle')))), // pas de couleur
+			L(array('id' => 3, 'total_ht' => 100.0)),
+		);
+		$fill = Dolitab::pdfRowFillMap($lines);
+		$this->assertSame(Dolitab::DEFAULT_COLOR, $fill[2]);
+		$this->assertArrayHasKey(3, $fill); // la ligne membre recoit aussi une teinte
+	}
+
+	public function testPdfRowFillMapNoTabsIsEmpty()
+	{
+		$lines = array(L(array('id' => 1)), L(array('id' => 2)));
+		$this->assertSame(array(), Dolitab::pdfRowFillMap($lines));
+	}
+
+	public function testScreenSubtotalMembers()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'array_options' => opt(array('dolitab_type' => 'subtitle', 'dolitab_color' => '#4F81BD')))),
+			L(array('id' => 3, 'total_ht' => 100.0)),
+			L(array('id' => 4, 'total_ht' => 40.0, 'array_options' => opt(array('dolitab_subtotal_exclude' => 1)))),
+		);
+		$members = Dolitab::screenSubtotalMembers($lines);
+		$this->assertTrue($members[3]['included']);
+		$this->assertFalse($members[4]['included']);
+		$this->assertSame('#B0C6E1', $members[3]['color']);
+		$this->assertSame('#B0C6E1', $members[4]['color']); // meme teinte, juste pas appliquee si included=false
+		$this->assertArrayNotHasKey(2, $members); // le marqueur sous-titre lui-meme n'est pas une "ligne membre"
+	}
+
+	public function testScreenSubtotalMembersEmptyWhenSubtotalDisabled()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'array_options' => opt(array('dolitab_type' => 'subtitle', 'dolitab_color' => '#4F81BD', 'dolitab_pdf_subtotal' => 0)))),
+			L(array('id' => 3, 'total_ht' => 100.0)),
+		);
+		$this->assertSame(array(), Dolitab::screenSubtotalMembers($lines));
+	}
+
+	public function testScreenSubtotalMembersFallsBackToDefaultColorWhenSubtitleHasNoExplicitColor()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'array_options' => opt(array('dolitab_type' => 'subtitle')))), // pas de couleur
+			L(array('id' => 3, 'total_ht' => 100.0)),
+		);
+		$members = Dolitab::screenSubtotalMembers($lines);
+		$this->assertArrayHasKey(3, $members);
+	}
+
+	public function testScreenSubtotalMembersEmptyWhenNoSubtitle()
+	{
+		$lines = array(
+			L(array('id' => 1, 'array_options' => opt(array('dolitab_type' => 'tab')))),
+			L(array('id' => 2, 'total_ht' => 100.0)),
+		);
+		$this->assertSame(array(), Dolitab::screenSubtotalMembers($lines));
 	}
 }

@@ -12,6 +12,7 @@
 	var CFG = (typeof window !== 'undefined' && window.DOLITAB_CONFIG) || {};
 	CFG.tabs = CFG.tabs || [];
 	CFG.membership = CFG.membership || {};
+	CFG.subtotalMembers = CFG.subtotalMembers || {};
 	CFG.palette = CFG.palette || [];
 	CFG.i18n = CFG.i18n || {};
 	CFG.defaultColor = CFG.defaultColor || '#A9C9E3';
@@ -148,6 +149,31 @@
 		a.title = title;
 		a.textContent = glyph;
 		return a;
+	}
+
+	/* Decore une ligne produit appartenant a un sous-titre "sous-total" actif :
+	   pose la teinte de fond (si incluse) et injecte un toggle inclusion/exclusion.
+	   Point d'ancrage : la cellule Total HT native Dolibarr (.linecolht), deja
+	   utilisee comme reference dans les fixtures de test de ce fichier. */
+	function decorateSubtotalMember(tr, lineid, member) {
+		tr.classList.add('dolitab-subtotal-member');
+		tr.classList.toggle('included', !!member.included);
+		tr.style.setProperty('--dolitab-subtotal-bg', member.color);
+
+		// .linecolht peut matcher plusieurs cellules numeriques (Reduc., Total HT...) :
+		// on veut la DERNIERE (Total HT est la colonne la plus a droite parmi elles).
+		var candidates = tr.querySelectorAll('.linecolht');
+		var anchor = candidates.length ? candidates[candidates.length - 1] : tr.lastElementChild;
+		if (!anchor) return;
+
+		var btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'dolitab-act dolitab-subtotal-line-toggle' + (member.included ? ' on' : '');
+		btn.setAttribute('data-act', 'lineexclude');
+		btn.setAttribute('data-lineid', lineid);
+		btn.title = member.included ? t('excludeline', 'Exclure du sous-total') : t('includeline', 'Compter dans le sous-total');
+		btn.textContent = member.included ? '✓' : '—';
+		anchor.insertBefore(btn, anchor.firstChild);
 	}
 
 	/* Onglet = pastille + mini-barre d'outils (visible quand l'onglet est actif). */
@@ -486,6 +512,10 @@
 				var onSub = anchor.classList.contains('on');
 				return postAction({ action: 'dolitab_setsubtotal', lineid: lineid, value: onSub ? 0 : 1 });
 			}
+			case 'lineexclude': {
+				var onIncl = anchor.classList.contains('on');
+				return postAction({ action: 'dolitab_setlineexclude', lineid: lineid, value: onIncl ? 1 : 0 });
+			}
 		}
 	}
 
@@ -537,6 +567,14 @@
 		STATE.table = table;
 		STATE.rows = tableRows(table);
 		STATE.canon = STATE.rows.slice();
+
+		STATE.rows.forEach(function (tr) {
+			if (rowKind(tr) !== 'line') return;
+			var lid = rowLineId(tr);
+			if (!lid) return;
+			var member = CFG.subtotalMembers[lid] || CFG.subtotalMembers[String(lid)];
+			if (member) decorateSubtotalMember(tr, lid, member);
+		});
 
 		// CFG.filo arrive du serveur avec le defaut site-wide ; un choix deja fait par
 		// le redacteur sur ce devis (dans ce navigateur) prend le pas.

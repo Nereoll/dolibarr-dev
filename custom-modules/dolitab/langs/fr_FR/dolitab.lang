@@ -40,3 +40,5 @@ DolitabNewTabPrompt=Nom du nouvel onglet
 DolitabInfraSPackSection=Intégration InfraSPack (optionnelle)
 DolitabPdfHideVatColumn=Masquer la colonne TVA dans le PDF
 DolitabPdfHideVatColumnHelp=Ce réglage n'a d'effet que si le module InfraSPack Plus est installé et actif ; il s'applique à l'ensemble du site, pas devis par devis.
+DolitabIncludeInSubtotal=Compter dans le sous-total
+DolitabExcludeFromSubtotal=Exclure du sous-total

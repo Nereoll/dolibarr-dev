@@ -40,3 +40,5 @@ DolitabNewTabPrompt=New tab name
 DolitabInfraSPackSection=InfraSPack integration (optional)
 DolitabPdfHideVatColumn=Hide the VAT column in the PDF
 DolitabPdfHideVatColumnHelp=This setting only has an effect if the InfraSPack Plus module is installed and active; it applies site-wide, not per quote.
+DolitabIncludeInSubtotal=Count in subtotal
+DolitabExcludeFromSubtotal=Exclude from subtotal

@@ -154,10 +154,30 @@ tr.dolitab-marker.dolitab-text > td.dolitab-marker-cell {
 .dolitab-text-editor button { margin: 4px 4px 0 0; }
 
 .dolitab-marker-subtotal { color: #555; font-size: 0.9em; }
+.dolitab-marker-amount { font-weight: normal; opacity: 0.85; }
 
 .dolitab-marker-actions { margin-left: auto; white-space: nowrap; }
 .dolitab-marker-actions a,
 .dolitab-marker-actions label { text-decoration: none; margin: 0 3px; cursor: pointer; }
+
+/* Lignes produit membres d'un sous-total de sous-titre (v2c) */
+tr.dolitab-subtotal-member.included > td { background: var(--dolitab-subtotal-bg, transparent); }
+.dolitab-act.dolitab-subtotal-line-toggle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+	min-width: 1.4em;
+	margin-right: 6px;
+	padding: 2px;
+	font-size: 0.9em;
+	line-height: 1;
+	opacity: 0.6;
+	vertical-align: middle;
+}
+.dolitab-act.dolitab-subtotal-line-toggle.on { opacity: 1; }
 
 .dolitab-pagebreak-toggle { display: inline-flex; align-items: center; }
 

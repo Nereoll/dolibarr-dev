@@ -352,16 +352,21 @@ class Dolitab
 
 	/**
 	 * Description formatee d'un marqueur pour le PDF (titre d'onglet ou sous-titre).
-	 * Ne porte plus de montant : le sous-total est une ligne synthetique separee,
-	 * voir pdfInsertSubtotalRows().
+	 * Le sous-total d'onglet reste une ligne synthetique separee (voir
+	 * pdfInsertTabSubtotalRows()) ; le sous-total de sous-titre, lui, s'affiche
+	 * inline via $amountFmt (v2c).
 	 *
-	 * @param  string $type  'tab' | 'subtitle'
-	 * @param  string $label libelle brut
-	 * @param  string $color couleur hexa #RRGGBB
-	 * @param  bool   $plain true -> texte brut au lieu de HTML
+	 * @param  string      $type      'tab' | 'subtitle'
+	 * @param  string      $label     libelle brut
+	 * @param  string      $color     couleur hexa #RRGGBB
+	 * @param  bool        $plain     true -> texte brut au lieu de HTML
+	 * @param  string|null $amountFmt montant de sous-total deja formate, affiche sur
+	 *                                la meme ligne que le libelle -- uniquement pour
+	 *                                $type === 'subtitle' ; ignore pour 'tab' (l'onglet
+	 *                                garde sa ligne de sous-total separee, v2b inchange)
 	 * @return string
 	 */
-	public static function pdfMarkerHtml($type, $label, $color, $plain)
+	public static function pdfMarkerHtml($type, $label, $color, $plain, $amountFmt = null)
 	{
 		$label = trim((string) $label);
 		if (!self::isValidHexColor($color)) {
@@ -379,14 +384,18 @@ class Dolitab
 			return '<div style="font-weight:bold;font-style:italic;border-bottom:0.5px solid '.$textColor.';color:'.$textColor.';">'
 				.self::escape($label).'</div>';
 		}
-		// subtitle : bandeau plein, libelle seul (le sous-total est une ligne a part).
-		// Texte noir ou blanc choisi selon le contraste le plus favorable sur $color.
+		// subtitle : bandeau plein ; le montant du sous-total, si fourni, s'affiche
+		// sur la meme ligne que le libelle (v2c -- remplace la ligne separee v2b).
+		$text = $label;
+		if ($amountFmt !== null && $amountFmt !== '') {
+			$text .= ' — '.$amountFmt;
+		}
 		if ($plain) {
-			return '> '.$label;
+			return '> '.$text;
 		}
 		$onColor = self::readableTextColor($color);
 		return '<div style="background-color:'.$color.';color:'.$onColor.';font-weight:bold;font-style:italic;padding:2px 4px;">'
-			.self::escape($label).'</div>';
+			.self::escape($text).'</div>';
 	}
 
 	/**
@@ -406,15 +415,30 @@ class Dolitab
 	}
 
 	/**
-	 * Description formatee d'une ligne de sous-total synthetique.
+	 * true si cette ligne (produit/service) est explicitement exclue du
+	 * sous-total de son sous-titre parent. Une valeur absente/vide (ligne
+	 * creee avant v2c, ou tout autre marqueur) est traitee comme incluse.
 	 *
-	 * @param  string $level 'tab' | 'subtitle'
-	 * @param  string $label libelle du marqueur parent
-	 * @param  string $color couleur hexa #RRGGBB du marqueur parent
+	 * @param  object $line
+	 * @return bool
+	 */
+	public static function subtotalExcluded($line)
+	{
+		$v = self::opt($line, 'dolitab_subtotal_exclude');
+		return $v !== null && $v !== '' && (int) $v !== 0;
+	}
+
+	/**
+	 * Description formatee de la ligne de sous-total d'onglet (synthetique).
+	 * Ne gere plus le niveau sous-titre depuis la v2c : son montant s'affiche
+	 * desormais inline sur son propre bandeau, voir pdfMarkerHtml().
+	 *
+	 * @param  string $label libelle du marqueur d'onglet
+	 * @param  string $color couleur hexa #RRGGBB du marqueur d'onglet
 	 * @param  bool   $plain true -> texte brut au lieu de HTML
 	 * @return string
 	 */
-	public static function pdfSubtotalRowHtml($level, $label, $color, $plain)
+	public static function pdfTabSubtotalRowHtml($label, $color, $plain)
 	{
 		$text = 'Sous-total '.trim((string) $label);
 		if ($plain) {
@@ -423,18 +447,8 @@ class Dolitab
 		if (!self::isValidHexColor($color)) {
 			$color = self::DEFAULT_COLOR;
 		}
-		if ($level === self::TYPE_TAB) {
-			// teinte soutenue (couleur brute du marqueur) : se distingue du sous-total
-			// de sous-titre. Texte noir ou blanc selon le contraste le plus favorable.
-			$onColor = self::readableTextColor($color);
-			return '<div style="background-color:'.$color.';color:'.$onColor.';font-weight:bold;font-style:italic;padding:2px 4px;">'
-				.self::escape($text).'</div>';
-		}
-		// sous-titre : teinte plus claire (melangee a du blanc), texte dans une variante
-		// de la couleur du marqueur assez sombre pour rester lisible sur ce fond clair.
-		$tint = self::lighten($color, 0.55);
-		$textColor = self::darkenForContrastOnWhite($color);
-		return '<div style="background-color:'.$tint.';color:'.$textColor.';font-weight:bold;font-style:italic;padding:2px 4px;">'
+		$onColor = self::readableTextColor($color);
+		return '<div style="background-color:'.$color.';color:'.$onColor.';font-weight:bold;font-style:italic;padding:2px 4px;">'
 			.self::escape($text).'</div>';
 	}
 
@@ -551,17 +565,28 @@ class Dolitab
 	}
 
 	/**
-	 * Insere des lignes de sous-total synthetiques (non persistees) dans un
-	 * tableau deja regroupe par onglet (sortie de pdfLineOrder()) : une par
-	 * sous-titre dont dolitab_pdf_subtotal est actif (juste apres son contenu),
-	 * une par onglet dont dolitab_pdf_subtotal est actif (en fin de bloc,
-	 * agregeant tout le contenu de l'onglet, sous-titres compris).
+	 * Insere une ligne de sous-total synthetique (non persistee) en fin de
+	 * chaque bloc d'onglet dont dolitab_pdf_subtotal est actif, agregeant TOUT
+	 * le contenu du bloc (sous-titres et lignes exclues du sous-total de
+	 * sous-titre compris -- l'exclusion par ligne ne s'applique qu'au niveau
+	 * sous-titre, voir Dolitab::subtotalExcluded()). Le niveau sous-titre n'a
+	 * plus de ligne synthetique depuis la v2c : voir pdfMarkerHtml().
+	 *
+	 * IMPORTANT (ordre d'appel) :
+	 * - a appeler APRES Dolitab::pdfRowFillMap() (et apres avoir stampe son
+	 *   resultat sur les lignes) -- la ligne inseree ici est un CLONE du
+	 *   marqueur d'onglet et partage donc son id ; l'appeler avant ferait
+	 *   croire a un futur buildTree()/pdfRowFillMap() sur ce meme tableau
+	 *   qu'il y a deux marqueurs 'tab', coupant le bloc en deux a tort.
+	 * - a appeler AVANT la reecriture des descriptions de marqueurs en HTML
+	 *   (meme contrainte qu'en v2b : cette methode lit Dolitab::label() sur le
+	 *   marqueur d'onglet, qui doit encore porter son libelle brut).
 	 *
 	 * @param  array $ordered Sortie de pdfLineOrder()
 	 * @param  bool  $plain   true -> descriptions en texte brut
 	 * @return array
 	 */
-	public static function pdfInsertSubtotalRows(array $ordered, $plain = false)
+	public static function pdfInsertTabSubtotalRows(array $ordered, $plain = false)
 	{
 		$tabPos = self::tabPositions($ordered);
 		if (empty($tabPos)) {
@@ -571,45 +596,42 @@ class Dolitab
 		$out = array();
 		foreach ($tabPos as $tp) {
 			list($tabStart, $tabEnd) = self::blockRange($ordered, $tp);
-			$pendingSubtitlePos = null;
 			for ($i = $tabStart; $i < $tabEnd; $i++) {
-				$line = $ordered[$i];
-				if (self::isSubtitle($line)) {
-					if ($pendingSubtitlePos !== null) {
-						self::appendSubtotalRow($out, $ordered, $pendingSubtitlePos, $i, self::TYPE_SUBTITLE, $plain);
-					}
-					$pendingSubtitlePos = $i;
-				}
-				$out[] = $line;
+				$out[] = $ordered[$i];
 			}
-			if ($pendingSubtitlePos !== null) {
-				self::appendSubtotalRow($out, $ordered, $pendingSubtitlePos, $tabEnd, self::TYPE_SUBTITLE, $plain);
-			}
-			self::appendSubtotalRow($out, $ordered, $tp, $tabEnd, self::TYPE_TAB, $plain);
+			self::appendTabSubtotalRow($out, $ordered, $tp, $tabEnd, $plain);
 		}
 		return $out;
 	}
 
 	/**
-	 * Ajoute a $out la ligne de sous-total du marqueur a $markerPos, si actif.
+	 * Ajoute a $out la ligne de sous-total d'onglet du marqueur a $markerPos, si actif.
 	 *
-	 * @param  array  $out       (par reference) tableau de sortie en construction
-	 * @param  array  $lines     tableau source (pour le calcul de la somme)
-	 * @param  int    $markerPos position du marqueur (tab ou subtitle)
-	 * @param  int    $endPos    fin (exclusive) du contenu a sommer
-	 * @param  string $level     'tab' | 'subtitle'
-	 * @param  bool   $plain     true -> description en texte brut
+	 * @param  array $out       (par reference) tableau de sortie en construction
+	 * @param  array $lines     tableau source (pour le calcul de la somme)
+	 * @param  int   $markerPos position du marqueur 'tab'
+	 * @param  int   $endPos    fin (exclusive) du contenu a sommer
+	 * @param  bool  $plain     true -> description en texte brut
 	 * @return void
 	 */
-	private static function appendSubtotalRow(array &$out, array $lines, $markerPos, $endPos, $level, $plain)
+	private static function appendTabSubtotalRow(array &$out, array $lines, $markerPos, $endPos, $plain)
 	{
 		$marker = $lines[$markerPos];
 		if (!self::subtotalEnabled($marker)) {
 			return;
 		}
+		// Resolu ICI (pas seulement dans pdfTabSubtotalRowHtml()) : un marqueur
+		// sans couleur explicite (cas courant, couleur par defaut du site jamais
+		// changee) doit quand meme recevoir un fill -- sinon le rectangle natif
+		// pleine largeur ne se dessine jamais alors que le bandeau HTML, lui,
+		// s'affiche bien (avec cette meme couleur par defaut).
+		$color = self::lineColor($marker);
+		if (!self::isValidHexColor($color)) {
+			$color = self::DEFAULT_COLOR;
+		}
 		$amount = self::subtotalHT($lines, $markerPos + 1, $endPos);
 		$row = clone $marker;
-		$row->dolitabSyntheticSubtotal = true; // ligne generee, jamais persistee ; a ignorer par toute passe de mise en forme ulterieure
+		$row->dolitabSyntheticSubtotal = true; // ligne generee, jamais persistee
 		$row->product_type = 9;
 		$row->qty = 1;
 		$row->subprice = 0;
@@ -617,7 +639,10 @@ class Dolitab
 		$row->total_tva = 0;
 		$row->total_ht = $amount;
 		$row->total_ttc = $amount;
-		$desc = self::pdfSubtotalRowHtml($level, self::label($marker), self::lineColor($marker), $plain);
+		// Pose directe : id partage avec le marqueur d'onglet, jamais retrouve
+		// par id apres coup (cf. avertissement d'ordre ci-dessus).
+		$row->dolitabPdfFillColor = $color;
+		$desc = self::pdfTabSubtotalRowHtml(self::label($marker), $color, $plain);
 		$row->desc = $desc;
 		$row->description = $desc;
 		$out[] = $row;
@@ -633,6 +658,64 @@ class Dolitab
 	private static function mbStrtoupper($s)
 	{
 		return function_exists('mb_strtoupper') ? mb_strtoupper($s, 'UTF-8') : strtoupper($s);
+	}
+
+	/**
+	 * Convertit une couleur hexa #RRGGBB en triplet RGB entier -- TCPDF attend
+	 * un tableau [r,g,b], pas une chaine hexa.
+	 *
+	 * @param  string $hex #RRGGBB (suppose deja valide par l'appelant)
+	 * @return int[]       [r, g, b]
+	 */
+	public static function hexToRgb($hex)
+	{
+		return array(
+			hexdec(substr($hex, 1, 2)),
+			hexdec(substr($hex, 3, 2)),
+			hexdec(substr($hex, 5, 2)),
+		);
+	}
+
+	/**
+	 * Calcule, pour chaque ligne d'un tableau deja regroupe par onglet (sortie
+	 * de pdfLineOrder(), AVANT toute insertion de ligne synthetique -- voir la
+	 * note d'ordre dans pdfInsertTabSubtotalRows()), la couleur de fond PDF a
+	 * dessiner derriere elle.
+	 *
+	 * - Marqueur 'subtitle' : sa propre couleur (meme teinte que son bandeau).
+	 * - Ligne incluse d'un groupe dont le sous-total est actif : teinte claire
+	 *   (lighten() a 0.55, meme formule que l'ancien fond de ligne de sous-total v2b).
+	 * - Tout le reste (marqueurs 'tab', lignes exclues, lignes hors sous-titre
+	 *   ou sous un groupe desactive) : absent de la map, aucun fond.
+	 *
+	 * @param  array $orderedLines Sortie de pdfLineOrder() -- PAS pdfInsertTabSubtotalRows()
+	 * @return array<int,string>   lineid => '#RRGGBB'
+	 */
+	public static function pdfRowFillMap(array $orderedLines)
+	{
+		$tree = self::buildTree($orderedLines);
+		$fill = array();
+		foreach ($tree['tabs'] as $tab) {
+			foreach ($tab['groups'] as $g) {
+				if ($g['subtitleLineid'] === null) {
+					continue;
+				}
+				// Resolu ICI, pas seulement dans pdfMarkerHtml() : un sous-titre
+				// sans couleur explicite (couleur par defaut du site jamais
+				// changee) doit quand meme recevoir un fill, sinon son bandeau
+				// garde son fond HTML etroit (v2b) sans jamais passer plein largeur.
+				$color = self::isValidHexColor($g['color']) ? $g['color'] : self::DEFAULT_COLOR;
+				$fill[$g['subtitleLineid']] = $color;
+				if (empty($g['subtotalEnabled'])) {
+					continue;
+				}
+				$tint = self::lighten($color, 0.55);
+				foreach ($g['includedLines'] as $l) {
+					$fill[(int) $l->id] = $tint;
+				}
+			}
+		}
+		return $fill;
 	}
 
 	/**
@@ -660,20 +743,24 @@ class Dolitab
 				'subtotalHT' => self::subtotalHT($lines, $bs + 1, $be),
 			);
 
-			$g = array('subtitleLineid' => null, 'label' => null, 'lines' => array(), 'subtotalHT' => 0.0);
+			$g = self::emptyGroup();
 			for ($i = $bs + 1; $i < $be; $i++) {
 				$l = $lines[$i];
 				if (self::isSubtitle($l)) {
 					$tab['groups'][] = $g;
-					$g = array(
-						'subtitleLineid' => (int) $l->id,
-						'label' => self::label($l),
-						'lines' => array(),
-						'subtotalHT' => 0.0,
-					);
-				} else {
+					$g = self::emptyGroup($l);
+				} elseif (self::dolitabType($l) === null) {
+					// vraie ligne de contenu (produit/service) -- une ligne de
+					// texte libre dolitab n'a pas de colonne Total HT/case a
+					// cocher a l'ecran, elle ne doit jamais entrer dans
+					// includedLines/excludedLines (ni dans le calcul du sous-total).
 					$g['lines'][] = $l;
-					$g['subtotalHT'] += (float) (isset($l->total_ht) ? $l->total_ht : 0);
+					if (self::subtotalExcluded($l)) {
+						$g['excludedLines'][] = $l;
+					} else {
+						$g['includedLines'][] = $l;
+						$g['subtotalHT'] += (float) (isset($l->total_ht) ? $l->total_ht : 0);
+					}
 				}
 			}
 			$tab['groups'][] = $g;
@@ -681,6 +768,75 @@ class Dolitab
 			$tree['tabs'][] = $tab;
 		}
 		return $tree;
+	}
+
+	/**
+	 * Groupe vide de buildTree() : sans sous-titre (groupe "avant le 1er
+	 * sous-titre", jamais de sous-total) si $subtitleMarker est null, sinon
+	 * initialise ses metadonnees depuis le marqueur.
+	 *
+	 * @param  object|null $subtitleMarker
+	 * @return array
+	 */
+	private static function emptyGroup($subtitleMarker = null)
+	{
+		if ($subtitleMarker === null) {
+			return array(
+				'subtitleLineid' => null,
+				'label' => null,
+				'color' => '',
+				'subtotalEnabled' => false,
+				'lines' => array(),
+				'includedLines' => array(),
+				'excludedLines' => array(),
+				'subtotalHT' => 0.0,
+			);
+		}
+		return array(
+			'subtitleLineid' => (int) $subtitleMarker->id,
+			'label' => self::label($subtitleMarker),
+			'color' => self::lineColor($subtitleMarker),
+			'subtotalEnabled' => self::subtotalEnabled($subtitleMarker),
+			'lines' => array(),
+			'includedLines' => array(),
+			'excludedLines' => array(),
+			'subtotalHT' => 0.0,
+		);
+	}
+
+	/**
+	 * Vue "ecran" des lignes appartenant a un sous-titre "sous-total" actif :
+	 * pour chaque ligne concernee (incluse ou explicitement exclue), indique
+	 * si elle compte dans le calcul et la teinte a appliquer (deja eclaircie,
+	 * le JS n'a pas a recalculer de teinte). Les lignes hors de tout
+	 * sous-titre "sous-total" actif sont absentes du resultat.
+	 *
+	 * @param  array $lines
+	 * @return array<int,array{included:bool,color:string}>
+	 */
+	public static function screenSubtotalMembers(array $lines)
+	{
+		$tree = self::buildTree($lines);
+		$out = array();
+		foreach ($tree['tabs'] as $tab) {
+			foreach ($tab['groups'] as $g) {
+				if (empty($g['subtotalEnabled'])) {
+					continue;
+				}
+				// Resolu ICI, comme dans pdfRowFillMap() : un sous-titre sans
+				// couleur explicite utilise quand meme la couleur par defaut
+				// pour teinter ses lignes membres.
+				$color = self::isValidHexColor($g['color']) ? $g['color'] : self::DEFAULT_COLOR;
+				$tint = self::lighten($color, 0.55);
+				foreach ($g['includedLines'] as $l) {
+					$out[(int) $l->id] = array('included' => true, 'color' => $tint);
+				}
+				foreach ($g['excludedLines'] as $l) {
+					$out[(int) $l->id] = array('included' => false, 'color' => $tint);
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**

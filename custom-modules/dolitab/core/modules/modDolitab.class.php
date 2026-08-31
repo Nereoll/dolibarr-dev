@@ -57,7 +57,7 @@ class modDolitab extends DolibarrModules
 		$this->editor_name = '';
 		$this->editor_url = '';
 
-		$this->version = '1.2.1';
+		$this->version = '1.3.0';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'dolitab@dolitab';
 
@@ -149,6 +149,7 @@ class modDolitab extends DolibarrModules
 		// Appartenance explicite d'une ligne a un onglet (rowid de la ligne-marqueur 'tab').
 		$extrafields->addExtraField('dolitab_fk_tab', 'Dolitab - onglet de rattachement', 'int', 104, 11, 'propaldet', 0, 0, '', '', 1, '', 0);
 		$extrafields->addExtraField('dolitab_pdf_subtotal', 'Dolitab - afficher le sous-total PDF', 'boolean', 105, 1, 'propaldet', 0, 0, '1', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_subtotal_exclude', 'Dolitab - exclure du sous-total', 'boolean', 106, 1, 'propaldet', 0, 0, '0', '', 1, '', 0);
 		// Pas d'extrafield dolitab_filo : c'est un reglage d'affichage pur, utile
 		// uniquement au redacteur pendant la saisie, sans aucun impact sur le devis
 		// lui-meme (PDF ou donnees) -> stocke en localStorage cote client (js/dolitab.js),

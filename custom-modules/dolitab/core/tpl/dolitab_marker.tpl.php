@@ -48,7 +48,9 @@ $dtStyle = ($dolitabColor !== '') ? ' style="--dolitab-color:'.dol_escape_htmlta
 			<?php if ($dolitabType === 'text') { ?>
 				<span class="dolitab-text-content" data-raw="<?php echo dol_escape_htmltag($dtLabel); ?>"><?php echo dol_htmlentitiesbr($dtLabel); ?></span>
 			<?php } else { ?>
-				<span class="dolitab-marker-title"><?php echo dol_htmlentitiesbr(trim($dtLabel)); ?></span>
+				<span class="dolitab-marker-title">
+					<?php echo dol_htmlentitiesbr(trim($dtLabel)); ?><?php if ($dolitabType === 'subtitle' && !empty($dolitabAmountFmt)) { ?> — <span class="dolitab-marker-amount"><?php echo dol_escape_htmltag($dolitabAmountFmt); ?></span><?php } ?>
+				</span>
 			<?php } ?>
 
 			<?php if ($dolitabEditable && $dolitabType === 'subtitle') { ?>

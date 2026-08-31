@@ -123,6 +123,49 @@ describe('Dolitab — comportement', () => {
 		expect(w.document.getElementById('hdr').style.display).toBe('none');
 	});
 
+	it('surligne et ajoute un toggle sur les lignes membres d un sous-total actif', () => {
+		const w = load(TABLE, {
+			subtotalMembers: { 2: { included: true, color: '#B0C6E1' }, 4: { included: false, color: '#B0C6E1' } }
+		});
+		const row2 = w.document.getElementById('row-2');
+		const row4 = w.document.getElementById('row-4');
+		expect(row2.classList.contains('dolitab-subtotal-member')).toBe(true);
+		expect(row2.classList.contains('included')).toBe(true);
+		expect(row2.style.getPropertyValue('--dolitab-subtotal-bg')).toBe('#B0C6E1');
+		expect(row2.querySelector('.dolitab-subtotal-line-toggle')).not.toBeNull();
+		expect(row4.classList.contains('included')).toBe(false);
+	});
+
+	it('le toggle de ligne poste dolitab_setlineexclude avec la valeur attendue', () => {
+		const w = load(TABLE, { subtotalMembers: { 2: { included: true, color: '#B0C6E1' } } });
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.document.getElementById('row-2').querySelector('.dolitab-subtotal-line-toggle').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_setlineexclude');
+		expect(data.lineid).toBe('2');
+		expect(data.value).toBe('1'); // etait inclus -> on l'exclut
+	});
+
+	it('avec plusieurs cellules .linecolht sur la ligne (ex: Reduc. + Total HT), le toggle va dans la derniere', () => {
+		// Reproduit le DOM reel observe en Docker : .linecolht n'est pas exclusif
+		// a la colonne Total HT (ex: colonne Reduc. la partage aussi).
+		const withReduc = TABLE.replace(
+			'<tr id="row-2"><td>A</td><td class="linecolht">100,00</td></tr>',
+			'<tr id="row-2"><td>A</td><td class="linecolht">reduc</td><td class="linecolht">100,00</td></tr>'
+		);
+		const w = load(withReduc, { subtotalMembers: { 2: { included: true, color: '#B0C6E1' } } });
+		const cells = w.document.getElementById('row-2').querySelectorAll('.linecolht');
+		expect(cells[0].querySelector('.dolitab-subtotal-line-toggle')).toBeNull();
+		expect(cells[1].querySelector('.dolitab-subtotal-line-toggle')).not.toBeNull();
+	});
+
+	it('lignes hors sous-total actif : ni classe ni toggle', () => {
+		const w = load(TABLE, { subtotalMembers: {} });
+		expect(w.document.getElementById('row-2').classList.contains('dolitab-subtotal-member')).toBe(false);
+		expect(w.document.getElementById('row-2').querySelector('.dolitab-subtotal-line-toggle')).toBeNull();
+	});
+
 	it('--dolitab-text est posee a cote de --dolitab-color sur la pastille active', () => {
 		const w = load(); // onglet 10, couleur #C0504D -> contraste favorable au blanc
 		const wrap = w.document.querySelector('.dolitab-tab[data-tab="10"]');

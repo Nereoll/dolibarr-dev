@@ -117,6 +117,27 @@ pour ça, hors périmètre actuel.
 **Limite connue** : l'ordre des colonnes du PDF n'est pas configurable (nécessiterait
 de forker le modèle tiers) — hors périmètre.
 
+### v2c — sous-total de sous-titre à la carte
+
+- Chaque ligne produit/service peut être **exclue** du sous-total de son
+  sous-titre (bouton ✓/— sur sa ligne, visible seulement sous un sous-titre
+  "sous-total" actif) — coexiste avec le découpage implicite (tout ce qui suit
+  un sous-titre), qui reste le comportement par défaut. L'exclusion ne
+  s'applique **qu'au sous-titre** : le sous-total d'onglet agrège toujours tout.
+- Le sous-total de sous-titre n'est plus une ligne séparée : son montant
+  s'affiche sur la même ligne que le bandeau du sous-titre, à l'écran et dans
+  le PDF ; les lignes comptées ont un fond de la même teinte. Le sous-total
+  d'**onglet** reste une ligne séparée, inchangé depuis la v2b.
+- Bandeaux onglet/sous-titre et ligne de sous-total d'onglet en pleine largeur
+  dans le PDF (plus limités à la colonne description comme en v2b).
+
+> **Mise à jour depuis une version < 1.3.0** : désactiver puis réactiver le
+> module une fois — cela crée l'extrafield `dolitab_subtotal_exclude` (sans
+> quoi le bouton d'exclusion par ligne n'a aucun effet persistant). Les
+> sous-titres "sous-total" existants perdent leur ligne PDF séparée au profit
+> du montant inline dès la prochaine génération de PDF (changement visuel
+> assumé).
+
 ## Tests (poste de développement uniquement)
 
 Le dossier `tests/` n'est pas nécessaire en production.
@@ -154,16 +175,24 @@ Sur `http://localhost:8080`, devis brouillon neuf :
       pas repris (attendu : réglage purement local au navigateur)
 - [ ] onglet ★ Infos → éditer la remise et la date de validité via les crayons natifs
 - [ ] désactiver le module → le devis reste lisible, aucune erreur
+- [ ] sous-titre "sous-total" avec 3 lignes : le bandeau affiche son montant,
+      les 3 lignes ont un fond teinté (écran et PDF)
+- [ ] exclure une ligne (bouton ✓/—) → elle perd son fond, le montant du
+      bandeau se met à jour au rechargement, le total d'onglet reste inchangé
+- [ ] bandeaux et ligne de sous-total d'onglet en pleine largeur dans le PDF
 
 ## Limites connues
 
-- Rendu PDF limité à la largeur de la colonne description pour les bandeaux
-  (cf. section « PDF ») : pas de bande edge-to-edge.
 - Ordre des colonnes du PDF non configurable (nécessiterait de forker le modèle
   tiers) — hors périmètre.
 - Masquage de la colonne TVA (`DOLITAB_PDF_HIDE_VAT_COLUMN`) : site-wide, pas
   par devis — limite technique du modèle tiers.
-- Sous-total par onglet/sous-titre : affiché dans le PDF uniquement, pas à l'écran.
+- Sous-total de sous-titre : l'exclusion par ligne ne s'applique qu'à ce
+  niveau — le sous-total d'onglet ignore toujours `dolitab_subtotal_exclude`
+  (comportement assumé, voir section « v2c »).
+- Le fond PDF pleine largeur dépend du hook InfraSPack `pdf_writelinedesc` :
+  sans InfraSPack actif, seul le fond HTML existant (limité à la colonne
+  description) s'applique — dégradation propre, pas une panne.
 - Transformation propale → commande / facture : les onglets ne sont pas recopiés.
 - Affichage inversé (FILO) : réglage purement local au navigateur (localStorage), non
   partagé entre navigateurs/appareils pour un même devis — cohérent avec l'onglet actif
