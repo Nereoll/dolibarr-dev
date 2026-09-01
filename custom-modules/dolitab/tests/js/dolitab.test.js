@@ -454,6 +454,36 @@ describe('Dolitab — comportement', () => {
 	});
 });
 
+describe('Dolitab — glisser-depose : correction du colspan des lignes-marqueurs', () => {
+	// En-tete a 6 colonnes reelles (compte tenu d'un colspan="2" sur l'une
+	// d'elles) -- represente une config Dolibarr donnee (varie selon les
+	// options actives : unites, marges, multi-devise...).
+	const DRAG_TABLE = `
+<div class="fichecenter"><div class="fichehalfleft" id="hdr">remise / dates</div><div class="fichehalfright" id="amounts">montants</div></div>
+<form name="addproduct"><input type="hidden" name="token" value="tok"></form>
+<table id="tablelines"><tbody>
+  <tr class="liste_titre"><td>Designation</td><td colspan="2">TVA/PU</td><td>Qte</td><td>Total</td><td>Move</td></tr>
+  ${marker('tab', 10, '#C0504D', 'Prépa')}
+  <tr class="dolitab-marker dolitab-subtitle drag drop" data-dolitab-type="subtitle" data-lineid="12">
+    <td colspan="98" class="dolitab-marker-cell"><div class="dolitab-marker-inner"><span class="dolitab-marker-title">Lot 1</span></div></td>
+    <td class="linecolmove tdlineupdown center"></td>
+  </tr>
+  <tr id="row-2"><td>A</td><td class="linecolht">100,00</td></tr>
+</tbody></table>`;
+
+	it('recalcule le colspan de la cellule de contenu sur le nombre reel de colonnes moins 1', () => {
+		const w = load(DRAG_TABLE, { tabs: [{ lineid: 10, label: 'Prépa', color: '#C0504D', pageBreak: true }], membership: { 10: 10, 12: 10, 2: 10 } });
+		const cell = w.document.querySelector('tr[data-lineid="12"] .dolitab-marker-cell');
+		expect(cell.getAttribute('colspan')).toBe('5'); // 6 colonnes reelles - 1 pour la poignee
+	});
+
+	it('ne touche pas les lignes non glissables (onglet)', () => {
+		const w = load(DRAG_TABLE, { tabs: [{ lineid: 10, label: 'Prépa', color: '#C0504D', pageBreak: true }], membership: { 10: 10, 12: 10, 2: 10 } });
+		const tabCell = w.document.querySelector('tr[data-lineid="10"] .dolitab-marker-cell');
+		expect(tabCell.getAttribute('colspan')).toBe('99');
+	});
+});
+
 describe('Dolitab — restauration scroll/focus apres ajout (CFG.justCreated)', () => {
 	const TEXT_FIXTURE = `
 	<div class="fichecenter"><div class="fichehalfleft" id="hdr">remise / dates</div><div class="fichehalfright" id="amounts">montants</div></div>

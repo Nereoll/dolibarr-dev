@@ -211,3 +211,9 @@ tr.dolitab-subtotal-member.included > td { background: var(--dolitab-subtotal-bg
 /* Les deux moities de .fichecenter (infos client a gauche, montants HT/
    TVA/TTC a droite) sont masquees/affichees ensemble par l'onglet Infos --
    voir headerBlockEl()/toggleHeaderBlock() dans dolitab.js. */
+
+/* Poignee de glisser-depose (v3) : cellule .linecolmove.tdlineupdown vide,
+   en derniere position -- meme classes que les lignes produit natives (et
+   que le template core subtotal_view.tpl.php), le CSS du theme Dolibarr
+   affiche l'icone de prise. Doit rester une vraie cellule de tableau : le
+   mecanisme de glisser-depose ne se declenche pas sur un simple <span>. */

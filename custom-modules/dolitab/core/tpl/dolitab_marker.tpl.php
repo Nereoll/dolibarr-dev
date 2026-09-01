@@ -37,8 +37,9 @@ $dtLabel = (string) (isset($line->description) ? $line->description : '');
 $dtSelf = $_SERVER['PHP_SELF'].'?id='.((int) $object->id);
 $dtStyle = ($dolitabColor !== '') ? ' style="--dolitab-color:'.dol_escape_htmltag($dolitabColor).';"' : '';
 ?>
+<?php $dtDraggable = ($dolitabType === 'subtitle' || $dolitabType === 'text'); ?>
 <tr id="row-<?php echo $dtId; ?>"
-	class="dolitab-marker dolitab-<?php echo dol_escape_htmltag($dolitabType); ?>"
+	class="dolitab-marker dolitab-<?php echo dol_escape_htmltag($dolitabType); ?><?php echo $dtDraggable ? ' drag drop' : ''; ?>"
 	data-lineid="<?php echo $dtId; ?>"
 	data-dolitab-type="<?php echo dol_escape_htmltag($dolitabType); ?>"
 	data-color="<?php echo dol_escape_htmltag($dolitabColor); ?>"
@@ -74,4 +75,7 @@ $dtStyle = ($dolitabColor !== '') ? ' style="--dolitab-color:'.dol_escape_htmlta
 			<?php } ?>
 		</div>
 	</td>
+	<?php if ($dtDraggable) { ?>
+		<td class="linecolmove tdlineupdown center"></td>
+	<?php } ?>
 </tr>

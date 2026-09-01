@@ -108,6 +108,32 @@
 		return [].filter.call(tbody.children || [], function (el) { return el.tagName === 'TR'; });
 	}
 
+	/* Nombre reel de colonnes du tableau natif (varie selon la config Dolibarr :
+	   unites, marges, multi-devise...) -- mesure sur la ligne d'en-tete plutot
+	   que reconstitue en PHP, pour rester correct quelle que soit la config. */
+	function countTableColumns(table) {
+		var header = table.querySelector('tr.liste_titre');
+		if (!header) return 0;
+		var count = 0;
+		[].forEach.call(header.children, function (cell) {
+			count += parseInt(cell.getAttribute('colspan'), 10) || 1;
+		});
+		return count;
+	}
+
+	/* Corrige le colspan (fixe cote PHP a une valeur volontairement large) des
+	   lignes-marqueurs glissables : leur cellule de contenu doit laisser
+	   exactement une colonne pour la poignee de glisser-depose qui suit, sinon
+	   le navigateur ne sait pas ou la placer (decalage visuel). */
+	function fixDraggableMarkerColspans(rows, totalCols) {
+		if (!totalCols) return;
+		rows.forEach(function (tr) {
+			if (!tr.classList || !tr.classList.contains('drag')) return;
+			var cell = tr.querySelector('td.dolitab-marker-cell');
+			if (cell) cell.setAttribute('colspan', String(Math.max(1, totalCols - 1)));
+		});
+	}
+
 	function headerBlockEl() {
 		if (headerBlockEl._c !== undefined) return headerBlockEl._c;
 		headerBlockEl._c = document.querySelector('.fichecenter') || null;
@@ -566,6 +592,7 @@
 		STATE.table = table;
 		STATE.rows = tableRows(table);
 		STATE.canon = STATE.rows.slice();
+		fixDraggableMarkerColspans(STATE.rows, countTableColumns(table));
 
 		STATE.rows.forEach(function (tr) {
 			if (rowKind(tr) !== 'line') return;
