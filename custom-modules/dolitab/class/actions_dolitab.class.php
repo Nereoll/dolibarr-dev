@@ -46,6 +46,14 @@ class ActionsDolitab
 	private static $dolitabSavedLinesByPropal = array();
 
 	/**
+	 * @var array{type:string,lineid:int}|null Sous-titre/texte cree par doActions()
+	 * durant CETTE requete, relaye a addHtmlHeader() (meme instance, meme requete,
+	 * contexte hook 'propalcard') pour que le JS restaure scroll/focus dessus.
+	 * Reste null sur toute requete qui ne vient pas de creer un tel marqueur.
+	 */
+	private $justCreatedMarker = null;
+
+	/**
 	 * @param DoliDB $db Handler de base
 	 */
 	public function __construct($db)
@@ -114,6 +122,7 @@ class ActionsDolitab
 			'tabs' => $tabs,
 			'membership' => (object) $membership, // objet JSON {lineId: tabId}
 			'subtotalMembers' => (object) $subtotalMembers, // objet JSON {lineId: {included, color}}
+			'justCreated' => $this->justCreatedMarker, // {type, lineid} si un sous-titre/texte vient d'etre cree, sinon null
 			'i18n' => array(
 				'infos' => $langs->transnoentitiesnoconv('DolitabTabInfos'),
 				'filo' => $langs->transnoentitiesnoconv('DolitabFilo'),
@@ -563,6 +572,12 @@ class ActionsDolitab
 				$this->assignOrphanLinesToTab($object, $newid);
 			}
 
+			// Restauration scroll/focus cote JS (uniquement sous-titre, pas onglet :
+			// la barre d'onglets est deja visible sans scroll en haut de page).
+			if (!$isTab) {
+				$this->justCreatedMarker = array('type' => 'subtitle', 'lineid' => $newid);
+			}
+
 			setEventMessages($langs->trans('RecordSaved'), null);
 			$action = '';
 			return 1;
@@ -576,6 +591,7 @@ class ActionsDolitab
 				$action = '';
 				return 0;
 			}
+			$this->justCreatedMarker = array('type' => 'text', 'lineid' => $newid);
 			setEventMessages($langs->trans('RecordSaved'), null);
 			$action = '';
 			return 1;

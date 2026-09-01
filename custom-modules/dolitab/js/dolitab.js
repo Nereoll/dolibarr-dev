@@ -596,6 +596,42 @@
 		var ids = CFG.tabs.map(function (x) { return String(x.lineid); });
 		var initial = (stored && ids.indexOf(stored) !== -1) ? parseInt(stored, 10) : CFG.tabs[0].lineid;
 		selectTab(initial);
+
+		/* Ligne fraichement creee par la requete precedente (dolitab_addsubtitle /
+		   dolitab_addtext) : le tab actif est deja restaure ci-dessus, donc la ligne
+		   n'est jamais masquee par le filtre d'onglet a ce stade. */
+		if (CFG.justCreated && CFG.justCreated.lineid) {
+			var newRow = document.querySelector('tr.dolitab-marker[data-lineid="' + CFG.justCreated.lineid + '"]');
+			if (newRow) {
+				if (typeof newRow.scrollIntoView === 'function') {
+					newRow.scrollIntoView({ block: 'center' });
+				}
+				if (CFG.justCreated.type === 'text') {
+					editText(CFG.justCreated.lineid);
+				} else if (CFG.justCreated.type === 'subtitle') {
+					// On ne connait pas l'evenement exact sur lequel Dolibarr
+					// initialise Select2 sur #idprod (ni DOMContentLoaded ni
+					// window.load ne suffisent, confirme par deux essais
+					// infructueux -- "called on an element that is not using
+					// Select2" en le declenchant trop tot). On attend donc la
+					// CONDITION elle-meme (classe posee par Select2 une fois
+					// initialise) par sondage, avec une limite pour ne jamais
+					// boucler indefiniment si l'init n'arrive pas.
+					var dolitabSelect2Attempts = 0;
+					var dolitabSelect2Poll = window.setInterval(function () {
+						dolitabSelect2Attempts++;
+						var ready = window.jQuery && jQuery('#idprod').length
+							&& jQuery('#idprod').hasClass('select2-hidden-accessible');
+						if (ready) {
+							window.clearInterval(dolitabSelect2Poll);
+							jQuery('#idprod').select2('open');
+						} else if (dolitabSelect2Attempts >= 30) { // ~3s a 100ms/tick, on abandonne
+							window.clearInterval(dolitabSelect2Poll);
+						}
+					}, 100);
+				}
+			}
+		}
 	}
 
 	if (typeof window !== 'undefined') {

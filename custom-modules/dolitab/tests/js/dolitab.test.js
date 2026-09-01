@@ -448,3 +448,125 @@ describe('Dolitab — comportement', () => {
 		expect(ids.indexOf('row-4')).toBeLessThan(ids.indexOf('row-2'));
 	});
 });
+
+describe('Dolitab — restauration scroll/focus apres ajout (CFG.justCreated)', () => {
+	const TEXT_FIXTURE = `
+	<div class="fichecenter"><div class="fichehalfleft" id="hdr">remise / dates</div></div>
+	<form name="addproduct"><input type="hidden" name="token" value="tok"></form>
+	<table id="tablelines"><tbody>
+	  <tr class="liste_titre"><td>en-tete</td></tr>
+	  ${marker('tab', 10, '#C0504D', 'Prépa')}
+	  ${marker('text', 30, '', 'Nouveau texte')}
+	</tbody></table>`;
+
+	it('type=text : ouvre l\'editeur et focus la textarea de la ligne creee', () => {
+		const w = load(TEXT_FIXTURE, {
+			tabs: [{ lineid: 10, label: 'Prépa', color: '#C0504D', pageBreak: true }],
+			membership: { 10: 10, 30: 10 },
+			justCreated: { type: 'text', lineid: 30 }
+		});
+		const ta = w.document.querySelector('tr[data-lineid="30"] .dolitab-text-editor textarea');
+		expect(ta).not.toBeNull();
+		expect(w.document.activeElement).toBe(ta);
+	});
+
+	/** Mock jQuery minimal : select2Ready pilote hasClass('select2-hidden-accessible'). */
+	function fakeJQuery(dom, calls, select2Ready) {
+		return function (sel) {
+			return {
+				length: dom.window.document.querySelectorAll(sel).length,
+				hasClass: function (cls) { return cls === 'select2-hidden-accessible' && select2Ready; },
+				select2: function (action) { calls.push({ sel: sel, action: action }); }
+			};
+		};
+	}
+
+	it('type=subtitle, Select2 deja initialise : ouvre #idprod via select2("open")', async () => {
+		const dom = new JSDOM(`<!doctype html><html><body>${TABLE}<select id="idprod"></select></body></html>`, {
+			runScripts: 'dangerously',
+			url: 'http://localhost/'
+		});
+		const calls = [];
+		dom.window.jQuery = fakeJQuery(dom, calls, true);
+		dom.window.DOLITAB_CONFIG = Object.assign({}, CFG, { justCreated: { type: 'subtitle', lineid: 12 } });
+		const s = dom.window.document.createElement('script');
+		s.textContent = SRC;
+		dom.window.document.body.appendChild(s);
+		dom.window.Dolitab._init();
+
+		// L'ouverture est sondee toutes les 100ms (setInterval) : Select2 etant
+		// deja pret des le depart ici, le premier tick suffit.
+		await new Promise((resolve) => dom.window.setTimeout(resolve, 150));
+
+		expect(calls).toEqual([{ sel: '#idprod', action: 'open' }]);
+	});
+
+	it('type=subtitle, Select2 pas encore initialise : n\'appelle jamais select2("open")', async () => {
+		// Reproduit le bug reel : #idprod existe dans le DOM mais Select2 ne l'a
+		// pas encore transforme (pas la classe select2-hidden-accessible) --
+		// appeler select2('open') dessus provoque "called on an element that is
+		// not using Select2" puis un TypeError cote Dolibarr. Le garde doit
+		// empecher l'appel plutot que de laisser planter le script.
+		const dom = new JSDOM(`<!doctype html><html><body>${TABLE}<select id="idprod"></select></body></html>`, {
+			runScripts: 'dangerously',
+			url: 'http://localhost/'
+		});
+		const calls = [];
+		dom.window.jQuery = fakeJQuery(dom, calls, false);
+		dom.window.DOLITAB_CONFIG = Object.assign({}, CFG, { justCreated: { type: 'subtitle', lineid: 12 } });
+		const s = dom.window.document.createElement('script');
+		s.textContent = SRC;
+		dom.window.document.body.appendChild(s);
+		dom.window.Dolitab._init();
+
+		// Plusieurs ticks de sondage (300ms = 3 tentatives sur 30) : Select2
+		// n'est jamais pret dans ce test, aucun appel ne doit jamais partir.
+		await new Promise((resolve) => dom.window.setTimeout(resolve, 300));
+
+		expect(calls).toEqual([]);
+	});
+
+	it('sans justCreated (chargement normal) : aucun effet', () => {
+		const dom = new JSDOM(`<!doctype html><html><body>${TABLE}<select id="idprod"></select></body></html>`, {
+			runScripts: 'dangerously',
+			url: 'http://localhost/'
+		});
+		const calls = [];
+		dom.window.jQuery = function (sel) {
+			return {
+				length: dom.window.document.querySelectorAll(sel).length,
+				select2: function (action) { calls.push({ sel: sel, action: action }); }
+			};
+		};
+		dom.window.DOLITAB_CONFIG = Object.assign({}, CFG);
+		const s = dom.window.document.createElement('script');
+		s.textContent = SRC;
+		dom.window.document.body.appendChild(s);
+		dom.window.Dolitab._init();
+
+		expect(calls).toEqual([]);
+		expect(dom.window.document.querySelector('.dolitab-text-editor')).toBeNull();
+	});
+
+	it('justCreated pointe vers une ligne introuvable : aucune erreur, aucun effet', () => {
+		const dom = new JSDOM(`<!doctype html><html><body>${TABLE}<select id="idprod"></select></body></html>`, {
+			runScripts: 'dangerously',
+			url: 'http://localhost/'
+		});
+		const calls = [];
+		dom.window.jQuery = function (sel) {
+			return {
+				length: dom.window.document.querySelectorAll(sel).length,
+				select2: function (action) { calls.push({ sel: sel, action: action }); }
+			};
+		};
+		dom.window.DOLITAB_CONFIG = Object.assign({}, CFG, { justCreated: { type: 'subtitle', lineid: 999 } });
+		const s = dom.window.document.createElement('script');
+		expect(() => {
+			s.textContent = SRC;
+			dom.window.document.body.appendChild(s);
+			dom.window.Dolitab._init();
+		}).not.toThrow();
+		expect(calls).toEqual([]);
+	});
+});
