@@ -1,5 +1,11 @@
 # ChangeLog — dolitab
 
+## 1.3.1 - 2026-09-01
+- Après l'ajout d'un sous-titre ou d'une ligne de texte libre, la page
+  rechargée défile désormais jusqu'à la ligne créée et ouvre directement
+  l'interaction attendue (champ de recherche produit pour un sous-titre,
+  éditeur de texte focus pour un texte) au lieu de revenir en haut de page.
+
 ## 1.3.0 - 2026-08-31
 - Sous-total de sous-titre : le rédacteur peut désormais exclure une ligne
   précise du calcul (nouvel extrafield `dolitab_subtotal_exclude`), utile pour

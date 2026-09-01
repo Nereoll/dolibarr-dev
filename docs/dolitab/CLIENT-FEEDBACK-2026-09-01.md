@@ -12,7 +12,11 @@ avant mise en plans, pas un état d'avancement.
 
 ## Chantier 1 — Rechargement de page après une action dolitab
 
-**Statut : en cours de brainstorming (2026-09-01).**
+**Statut : livré (1.3.1, 2026-09-01).** Le point "CLIC (focus produit)" a
+été explicitement écarté de ce chantier après clarification avec
+l'utilisateur : confirmé comme un comportement Dolibarr natif,
+indépendant de dolitab (se reproduit aussi sans action dolitab dans le
+trajet).
 
 Cause racine commune identifiée : `postAction()` (`js/dolitab.js`) fait un
 vrai `POST` + rechargement complet de page pour **chaque** action dolitab

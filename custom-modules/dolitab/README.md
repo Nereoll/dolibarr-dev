@@ -138,6 +138,20 @@ de forker le modèle tiers) — hors périmètre.
 > du montant inline dès la prochaine génération de PDF (changement visuel
 > assumé).
 
+### 1.3.1 — scroll/focus après ajout d'un sous-titre ou d'un texte
+
+Ajouter un sous-titre ou une ligne de texte libre recharge la page (comme
+toute action dolitab), mais la page rechargée défile désormais jusqu'à la
+ligne créée et ouvre directement l'interaction attendue :
+
+- **sous-titre** : le champ de recherche produit/service s'ouvre, prêt à
+  taper le premier article de la section.
+- **texte** : son éditeur s'ouvre avec le focus dans le champ, prêt à
+  écrire.
+
+Comportement inchangé pour l'ajout d'un onglet (la barre d'onglets est
+déjà visible sans scroll en haut de page).
+
 ## Tests (poste de développement uniquement)
 
 Le dossier `tests/` n'est pas nécessaire en production.
@@ -180,6 +194,9 @@ Sur `http://localhost:8080`, devis brouillon neuf :
 - [ ] exclure une ligne (bouton ✓/—) → elle perd son fond, le montant du
       bandeau se met à jour au rechargement, le total d'onglet reste inchangé
 - [ ] bandeaux et ligne de sous-total d'onglet en pleine largeur dans le PDF
+- [ ] ajouter un sous-titre → page rechargée scrollée dessus, champ produit
+      ouvert ; ajouter un texte → page rechargée scrollée dessus, éditeur
+      ouvert et focus
 
 ## Limites connues
 
