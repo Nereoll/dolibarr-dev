@@ -41,7 +41,12 @@ Points client concernés :
 
 ## Chantier 2 — Déplacement de sous-titre + repli accordéon
 
-**Statut : pas encore brainstormé.**
+**Statut : livré (1.3.3, 2026-09-01).** Le déplacement se fait par
+glisser-déposer natif (comme une ligne produit), pas par échange de blocs
+entiers : le rattachement à un sous-titre étant positionnel, déplacer le
+marqueur seul suffit à changer ce qui se trouve dessous. Le repli
+accordéon est la première action dolitab à ne pas recharger la page
+(instantané, sauvegarde en base en tâche de fond).
 
 - **Sous-titre non déplaçable** (facile) : cause identifiée par lecture de
   code. `core/tpl/dolitab_marker.tpl.php` remplace entièrement le HTML natif

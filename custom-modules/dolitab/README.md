@@ -29,7 +29,7 @@ ils sont conservés pour ne pas perdre la structure des devis existants) :
 | `propaldet` | `dolitab_color`      | couleur hexa de l'onglet |
 | `propaldet` | `dolitab_page_break` | saut de page PDF avant l'onglet (défaut 1) |
 | `propaldet` | `dolitab_fk_tab`     | onglet de rattachement d'une ligne |
-| `propaldet` | `dolitab_collapsed`  | réservé (repli des sous-titres, v2) |
+| `propaldet` | `dolitab_collapsed`  | sous-titre replié à l'écran (état partagé, n'affecte jamais le PDF) |
 
 ## Configuration
 
@@ -154,6 +154,19 @@ ligne créée et ouvre directement l'interaction attendue :
 Comportement inchangé pour l'ajout d'un onglet (la barre d'onglets est
 déjà visible sans scroll en haut de page).
 
+### 1.3.3 — glisser-déposer sous-titre/texte, repli accordéon
+
+- Les lignes sous-titre et texte libre ont désormais la même poignée de
+  glisser-déposer que les lignes produit — un sous-titre saisi après des
+  articles existants peut remonter au-dessus d'eux sans avoir à déplacer
+  chaque ligne une par une (le rattachement étant positionnel, ils se
+  retrouvent automatiquement dessous).
+- Cliquer sur le bandeau d'un sous-titre replie/déplie ses lignes,
+  instantanément à l'écran (pas de rechargement de page — première
+  exception à ce principe dans ce module). L'état est partagé entre tous
+  les utilisateurs du devis et n'affecte jamais le PDF généré, toujours
+  complet. Un chevron sur le bandeau indique l'état (déplié/replié).
+
 ## Tests (poste de développement uniquement)
 
 Le dossier `tests/` n'est pas nécessaire en production.
@@ -199,6 +212,10 @@ Sur `http://localhost:8080`, devis brouillon neuf :
 - [ ] ajouter un sous-titre → page rechargée scrollée dessus, champ produit
       ouvert ; ajouter un texte → page rechargée scrollée dessus, éditeur
       ouvert et focus
+- [ ] glisser un sous-titre au-dessus de lignes produit existantes → elles
+      lui sont rattachées après rechargement
+- [ ] replier/déplier un sous-titre → instantané, persiste au rechargement,
+      PDF toujours complet
 
 ## Limites connues
 
@@ -218,3 +235,9 @@ Sur `http://localhost:8080`, devis brouillon neuf :
   sélectionné, qui suit déjà cette même règle. `DOLITAB_FILO_DEFAULT` ne fixe que la
   valeur initiale avant tout choix explicite du rédacteur sur ce devis.
 - Coexistence avec le module `soustotal` autorisée mais non optimisée.
+- Après un glisser-déposer d'un sous-titre ou d'une ligne de texte, le
+  rattachement réel (en base) est immédiatement correct, mais les
+  décorations calculées par dolitab (couleurs, surlignage de sous-total)
+  restent celles d'avant le déplacement tant que la page n'est pas
+  rechargée manuellement (le glisser-déposer natif sauvegarde en AJAX,
+  sans redéclencher le rendu dolitab).

@@ -1,5 +1,13 @@
 # ChangeLog — dolitab
 
+## 1.3.3 - 2026-09-01
+- Les lignes sous-titre et texte libre sont désormais glissables (comme une
+  ligne produit), pour pouvoir remonter un sous-titre au-dessus d'articles
+  déjà saisis sans les déplacer un par un.
+- Repli accordéon d'un sous-titre : clic sur son bandeau pour masquer ses
+  lignes, instantané à l'écran, état persisté en base (extrafield
+  `dolitab_collapsed`, réservé depuis la 1.0.0), sans effet sur le PDF.
+
 ## 1.3.2 - 2026-09-01
 - L'onglet ★ Infos masque désormais aussi le bloc Montant HT/TVA/TTC en plus
   du bloc infos client (remise, dates, conditions) — les deux étaient
