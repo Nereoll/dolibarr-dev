@@ -428,6 +428,13 @@ class Dolitab
 		return $v !== null && $v !== '' && (int) $v !== 0;
 	}
 
+	/** @param object $line @return bool Sous-titre replie a l'ecran (etat partage, persiste en base). */
+	public static function isCollapsed($line)
+	{
+		$v = self::opt($line, 'dolitab_collapsed');
+		return $v !== null && $v !== '' && (int) $v !== 0;
+	}
+
 	/**
 	 * Description formatee de la ligne de sous-total d'onglet (synthetique).
 	 * Ne gere plus le niveau sous-titre depuis la v2c : son montant s'affiche

@@ -217,3 +217,8 @@ tr.dolitab-subtotal-member.included > td { background: var(--dolitab-subtotal-bg
    que le template core subtotal_view.tpl.php), le CSS du theme Dolibarr
    affiche l'icone de prise. Doit rester une vraie cellule de tableau : le
    mecanisme de glisser-depose ne se declenche pas sur un simple <span>. */
+
+/* Repli accordeon (v3) : le bandeau du sous-titre se replie/deplie au clic. */
+tr.dolitab-marker.dolitab-subtitle .dolitab-marker-inner { cursor: pointer; }
+.dolitab-collapse-indicator { display: inline-block; transition: transform 0.15s ease; }
+tr.dolitab-marker.dolitab-subtitle.dolitab-collapsed .dolitab-collapse-indicator { transform: rotate(-90deg); }

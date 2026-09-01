@@ -605,3 +605,117 @@ describe('Dolitab — restauration scroll/focus apres ajout (CFG.justCreated)', 
 		expect(calls).toEqual([]);
 	});
 });
+
+describe('Dolitab — repli accordeon d un sous-titre', () => {
+	const COLLAPSE_TABLE = `
+<div class="fichecenter"><div class="fichehalfleft" id="hdr">remise / dates</div><div class="fichehalfright" id="amounts">montants</div></div>
+<form name="addproduct"><input type="hidden" name="token" value="tok"></form>
+<table id="tablelines"><tbody>
+  <tr class="liste_titre"><td>en-tete</td></tr>
+  ${marker('tab', 10, '#C0504D', 'Prépa')}
+  <tr id="row-2"><td>A</td><td class="linecolht">100,00</td></tr>
+  ${marker('subtitle', 12, '', 'Lot 1')}
+  <tr id="row-4"><td>B</td><td class="linecolht">50,00</td></tr>
+  <tr id="row-5"><td>C</td><td class="linecolht">20,00</td></tr>
+  ${marker('subtitle', 14, '', 'Lot 2')}
+  <tr id="row-7"><td>D</td><td class="linecolht">10,00</td></tr>
+</tbody></table>`;
+
+	function loadWithFetch(bodyHTML, cfgOverride) {
+		const dom = new JSDOM(`<!doctype html><html><body>${bodyHTML}</body></html>`, {
+			runScripts: 'dangerously',
+			url: 'http://localhost/'
+		});
+		const fetchCalls = [];
+		dom.window.fetch = function (url, opts) {
+			fetchCalls.push({ url: url, opts: opts });
+			return Promise.resolve({ ok: true });
+		};
+		dom.window.DOLITAB_CONFIG = Object.assign({}, CFG, {
+			tabs: [{ lineid: 10, label: 'Prépa', color: '#C0504D', pageBreak: true }],
+			membership: { 10: 10, 2: 10, 12: 10, 4: 10, 5: 10, 14: 10, 7: 10 }
+		}, cfgOverride);
+		const s = dom.window.document.createElement('script');
+		s.textContent = SRC;
+		dom.window.document.body.appendChild(s);
+		dom.window.Dolitab._init();
+		return { window: dom.window, fetchCalls: fetchCalls };
+	}
+
+	it('clic sur le bandeau : masque les lignes jusqu au sous-titre suivant, pas au-dela', () => {
+		const { window: w } = loadWithFetch(COLLAPSE_TABLE);
+		w.document.querySelector('tr[data-lineid="12"] .dolitab-marker-inner').click();
+
+		expect(w.document.getElementById('row-4').style.display).toBe('none');
+		expect(w.document.getElementById('row-5').style.display).toBe('none');
+		expect(w.document.querySelector('tr[data-lineid="14"]').style.display).not.toBe('none');
+		expect(w.document.getElementById('row-7').style.display).not.toBe('none');
+		expect(w.document.querySelector('tr[data-lineid="12"]').classList.contains('dolitab-collapsed')).toBe(true);
+	});
+
+	it('un second clic redeplie', () => {
+		const { window: w } = loadWithFetch(COLLAPSE_TABLE);
+		const inner = w.document.querySelector('tr[data-lineid="12"] .dolitab-marker-inner');
+		inner.click();
+		inner.click();
+
+		expect(w.document.getElementById('row-4').style.display).not.toBe('none');
+		expect(w.document.getElementById('row-5').style.display).not.toBe('none');
+		expect(w.document.querySelector('tr[data-lineid="12"]').classList.contains('dolitab-collapsed')).toBe(false);
+	});
+
+	it('etat initial data-collapsed=1 : lignes deja masquees au chargement', () => {
+		const collapsedTable = COLLAPSE_TABLE.replace(
+			marker('subtitle', 12, '', 'Lot 1'),
+			marker('subtitle', 12, '', 'Lot 1').replace('data-lineid="12"', 'data-lineid="12" data-collapsed="1"')
+		);
+		const { window: w } = loadWithFetch(collapsedTable);
+
+		expect(w.document.getElementById('row-4').style.display).toBe('none');
+		expect(w.document.getElementById('row-5').style.display).toBe('none');
+	});
+
+	it('clic sur la poignee de glissement ne declenche pas le repli', () => {
+		const { window: w } = loadWithFetch(COLLAPSE_TABLE);
+		const handle = w.document.createElement('td');
+		handle.className = 'linecolmove tdlineupdown';
+		w.document.querySelector('tr[data-lineid="12"]').appendChild(handle);
+		handle.click();
+
+		expect(w.document.getElementById('row-4').style.display).not.toBe('none');
+	});
+
+	it('clic sur une icone d action (renommer) ne declenche pas le repli', () => {
+		const { window: w } = loadWithFetch(COLLAPSE_TABLE);
+		w.document.querySelector('tr[data-lineid="12"] .dolitab-act[data-act="rename"]').click();
+
+		expect(w.document.getElementById('row-4').style.display).not.toBe('none');
+	});
+
+	it('change d onglet et y revient : le repli est conserve', () => {
+		const { window: w } = loadWithFetch(COLLAPSE_TABLE, {
+			tabs: [
+				{ lineid: 10, label: 'Prépa', color: '#C0504D', pageBreak: true },
+				{ lineid: 20, label: 'Pose', color: '#9BBB59', pageBreak: true }
+			]
+		});
+		w.document.querySelector('tr[data-lineid="12"] .dolitab-marker-inner').click();
+		w.Dolitab._selectTab(20);
+		w.Dolitab._selectTab(10);
+
+		expect(w.document.getElementById('row-4').style.display).toBe('none');
+	});
+
+	it('sauvegarde en tache de fond via fetch keepalive, sans recharger la page', () => {
+		const { window: w, fetchCalls } = loadWithFetch(COLLAPSE_TABLE);
+		w.document.querySelector('tr[data-lineid="12"] .dolitab-marker-inner').click();
+
+		expect(fetchCalls.length).toBe(1);
+		expect(fetchCalls[0].opts.method).toBe('POST');
+		expect(fetchCalls[0].opts.keepalive).toBe(true);
+		const body = fetchCalls[0].opts.body;
+		expect(body.get('action')).toBe('dolitab_setcollapsed');
+		expect(body.get('lineid')).toBe('12');
+		expect(body.get('value')).toBe('1');
+	});
+});

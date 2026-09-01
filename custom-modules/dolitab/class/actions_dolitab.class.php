@@ -489,6 +489,7 @@ class ActionsDolitab
 		$dolitabColor = Dolitab::lineColor($line);
 		$dolitabPageBreak = (bool) Dolitab::opt($line, 'dolitab_page_break');
 		$dolitabSubtotal = Dolitab::subtotalEnabled($line);
+		$dolitabCollapsed = Dolitab::isCollapsed($line);
 		$dolitabEditable = (isset($object->statut) && $object->statut == 0) && $user->hasRight('propal', 'creer');
 
 		// Montant inline du sous-titre "sous-total" (v2c) : recalcule a chaque
@@ -533,7 +534,7 @@ class ActionsDolitab
 			return 0;
 		}
 
-		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_addtext', 'dolitab_renamemarker', 'dolitab_edittext', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_setsubtotal', 'dolitab_setlineexclude', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
+		$handled = array('dolitab_addtab', 'dolitab_addsubtitle', 'dolitab_addtext', 'dolitab_renamemarker', 'dolitab_edittext', 'dolitab_setpagebreak', 'dolitab_setcolor', 'dolitab_setsubtotal', 'dolitab_setlineexclude', 'dolitab_setcollapsed', 'dolitab_movetab', 'dolitab_delete', 'dolitab_delmarker');
 		if (!in_array($action, $handled, true)) {
 			return 0;
 		}
@@ -617,6 +618,20 @@ class ActionsDolitab
 			if ($line && Dolitab::isTab($line)) {
 				$this->setExtraField($lineid, 'dolitab_page_break', $val);
 				$this->reloadLines($object);
+			}
+			$action = '';
+			return 1;
+		}
+
+		if ($action === 'dolitab_setcollapsed') {
+			// Appelee en tache de fond (fetch keepalive, cf. js/dolitab.js) : la
+			// reponse HTML complete de cette requete n'est jamais lue cote client,
+			// inutile de preparer un message ou de recharger les lignes.
+			$lineid = GETPOSTINT('lineid');
+			$val = GETPOSTINT('value') ? 1 : 0;
+			$line = $this->findLine($object, $lineid);
+			if ($line && Dolitab::dolitabType($line) === Dolitab::TYPE_SUBTITLE) {
+				$this->setExtraField($lineid, 'dolitab_collapsed', $val);
 			}
 			$action = '';
 			return 1;

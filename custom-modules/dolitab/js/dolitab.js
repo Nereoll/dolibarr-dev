@@ -92,6 +92,64 @@
 		for (var i = rowEls.length - 1; i >= 0; i--) container.appendChild(rowEls[i]);
 	}
 
+	/* Bornes d'un bloc sous-titre (v3) : tout ce qui suit jusqu'au prochain
+	   onglet ou sous-titre -- meme regle positionnelle que le PDF/l'ecran. */
+	function computeSubtitleOwnership(rows) {
+		var map = {};
+		var current = 0;
+		rows.forEach(function (tr) {
+			var kind = rowKind(tr);
+			if (kind === 'tab') { current = 0; return; }
+			if (kind === 'subtitle') { current = rowLineId(tr); return; }
+			var lid = rowLineId(tr);
+			if (lid && current) map[lid] = current;
+		});
+		return map;
+	}
+
+	function collapsedMemberRows(subtitleTr) {
+		var rows = [];
+		var el = subtitleTr.nextElementSibling;
+		while (el) {
+			var kind = rowKind(el);
+			if (kind === 'tab' || kind === 'subtitle') break;
+			rows.push(el);
+			el = el.nextElementSibling;
+		}
+		return rows;
+	}
+
+	function applyCollapse(subtitleTr, collapsed) {
+		subtitleTr.classList.toggle('dolitab-collapsed', collapsed);
+		collapsedMemberRows(subtitleTr).forEach(function (tr) {
+			tr.style.display = collapsed ? 'none' : '';
+		});
+	}
+
+	function saveCollapsePreference(lineid, collapsed) {
+		if (typeof window.fetch !== 'function') return;
+		var f = new FormData();
+		var tok = document.querySelector('input[name="token"]');
+		if (tok) f.append('token', tok.value);
+		f.append('action', 'dolitab_setcollapsed');
+		f.append('lineid', String(lineid));
+		f.append('value', collapsed ? '1' : '0');
+		try {
+			window.fetch(window.location.pathname + window.location.search, {
+				method: 'POST', body: f, keepalive: true
+			}).catch(function () {});
+		} catch (e) {}
+	}
+
+	function toggleCollapse(lineid) {
+		var tr = document.querySelector('tr.dolitab-marker[data-lineid="' + lineid + '"]');
+		if (!tr) return;
+		var collapsed = !tr.classList.contains('dolitab-collapsed');
+		applyCollapse(tr, collapsed);
+		STATE.collapsedSubtitles[lineid] = collapsed ? true : undefined;
+		saveCollapsePreference(lineid, collapsed);
+	}
+
 	/* ---------------- DOM ---------------- */
 
 	function findLinesTable() {
@@ -270,7 +328,7 @@
 
 	/* ---------------- selection / filtrage ---------------- */
 
-	var STATE = { table: null, rows: [], canon: [] };
+	var STATE = { table: null, rows: [], canon: [], subtitleOf: {}, collapsedSubtitles: {} };
 
 	function selectTab(tabId) {
 		var isInfos = (tabId === INFOS);
@@ -284,7 +342,9 @@
 			var owner = tabOf(lid, CFG.membership);
 			// Ligne inconnue de la map : on ne la masque pas.
 			if (!owner) { tr.style.display = isInfos ? 'none' : ''; return; }
-			var show = !isInfos && owner === wanted;
+			var subtitleOwner = STATE.subtitleOf[lid] || STATE.subtitleOf[String(lid)];
+			var hiddenByCollapse = !!(subtitleOwner && STATE.collapsedSubtitles[subtitleOwner]);
+			var show = !isInfos && owner === wanted && !hiddenByCollapse;
 			tr.style.display = show ? '' : 'none';
 		});
 
@@ -574,9 +634,16 @@
 		if (STATE.table) {
 			STATE.table.addEventListener('click', function (e) {
 				var a = e.target.closest && e.target.closest('.dolitab-act');
-				if (!a) return;
-				e.preventDefault();
-				handleAct(a.getAttribute('data-act'), a.getAttribute('data-lineid'), a);
+				if (a) {
+					e.preventDefault();
+					return handleAct(a.getAttribute('data-act'), a.getAttribute('data-lineid'), a);
+				}
+				// Poignee de glisser-depose (v3) : jamais un clic de repli.
+				if (e.target.closest && e.target.closest('.linecolmove')) return;
+				var subtitleRow = e.target.closest && e.target.closest('tr.dolitab-subtitle');
+				if (subtitleRow) {
+					return toggleCollapse(rowLineId(subtitleRow));
+				}
 			});
 		}
 	}
@@ -593,6 +660,13 @@
 		STATE.rows = tableRows(table);
 		STATE.canon = STATE.rows.slice();
 		fixDraggableMarkerColspans(STATE.rows, countTableColumns(table));
+		STATE.subtitleOf = computeSubtitleOwnership(STATE.rows);
+		STATE.collapsedSubtitles = {};
+		STATE.rows.forEach(function (tr) {
+			if (rowKind(tr) === 'subtitle' && tr.getAttribute('data-collapsed') === '1') {
+				STATE.collapsedSubtitles[rowLineId(tr)] = true;
+			}
+		});
 
 		STATE.rows.forEach(function (tr) {
 			if (rowKind(tr) !== 'line') return;

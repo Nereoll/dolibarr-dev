@@ -39,18 +39,19 @@ $dtStyle = ($dolitabColor !== '') ? ' style="--dolitab-color:'.dol_escape_htmlta
 ?>
 <?php $dtDraggable = ($dolitabType === 'subtitle' || $dolitabType === 'text'); ?>
 <tr id="row-<?php echo $dtId; ?>"
-	class="dolitab-marker dolitab-<?php echo dol_escape_htmltag($dolitabType); ?><?php echo $dtDraggable ? ' drag drop' : ''; ?>"
+	class="dolitab-marker dolitab-<?php echo dol_escape_htmltag($dolitabType); ?><?php echo $dtDraggable ? ' drag drop' : ''; ?><?php echo ($dolitabType === 'subtitle' && $dolitabCollapsed) ? ' dolitab-collapsed' : ''; ?>"
 	data-lineid="<?php echo $dtId; ?>"
 	data-dolitab-type="<?php echo dol_escape_htmltag($dolitabType); ?>"
 	data-color="<?php echo dol_escape_htmltag($dolitabColor); ?>"
-	data-pagebreak="<?php echo $dolitabPageBreak ? '1' : '0'; ?>"<?php echo $dtStyle; ?>>
+	data-pagebreak="<?php echo $dolitabPageBreak ? '1' : '0'; ?>"
+	data-collapsed="<?php echo ($dolitabType === 'subtitle' && $dolitabCollapsed) ? '1' : '0'; ?>"<?php echo $dtStyle; ?>>
 	<td colspan="99" class="dolitab-marker-cell">
 		<div class="dolitab-marker-inner">
 			<?php if ($dolitabType === 'text') { ?>
 				<span class="dolitab-text-content" data-raw="<?php echo dol_escape_htmltag($dtLabel); ?>"><?php echo dol_htmlentitiesbr($dtLabel); ?></span>
 			<?php } else { ?>
 				<span class="dolitab-marker-title">
-					<?php echo dol_htmlentitiesbr(trim($dtLabel)); ?><?php if ($dolitabType === 'subtitle' && !empty($dolitabAmountFmt)) { ?> — <span class="dolitab-marker-amount"><?php echo dol_escape_htmltag($dolitabAmountFmt); ?></span><?php } ?>
+					<?php if ($dolitabType === 'subtitle') { ?><span class="dolitab-collapse-indicator">&#9662;</span> <?php } ?><?php echo dol_htmlentitiesbr(trim($dtLabel)); ?><?php if ($dolitabType === 'subtitle' && !empty($dolitabAmountFmt)) { ?> — <span class="dolitab-marker-amount"><?php echo dol_escape_htmltag($dolitabAmountFmt); ?></span><?php } ?>
 				</span>
 			<?php } ?>
 

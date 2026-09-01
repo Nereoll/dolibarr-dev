@@ -387,6 +387,24 @@ final class DolitabTest extends TestCase
 		$this->assertFalse(Dolitab::subtotalExcluded($line));
 	}
 
+	public function testIsCollapsedDefaultsFalseWhenUnset()
+	{
+		$line = L(array('total_ht' => 10.0));
+		$this->assertFalse(Dolitab::isCollapsed($line));
+	}
+
+	public function testIsCollapsedTrueWhenExplicitlyOne()
+	{
+		$line = L(array('array_options' => opt(array('dolitab_collapsed' => 1))));
+		$this->assertTrue(Dolitab::isCollapsed($line));
+	}
+
+	public function testIsCollapsedFalseWhenExplicitlyZero()
+	{
+		$line = L(array('array_options' => opt(array('dolitab_collapsed' => 0))));
+		$this->assertFalse(Dolitab::isCollapsed($line));
+	}
+
 	public function testBuildTreeSeparatesIncludedAndExcludedLines()
 	{
 		$lines = array(
