@@ -110,8 +110,7 @@
 
 	function headerBlockEl() {
 		if (headerBlockEl._c !== undefined) return headerBlockEl._c;
-		headerBlockEl._c = document.querySelector('.fichecenter .fichehalfleft')
-			|| document.querySelector('.fichecenter') || null;
+		headerBlockEl._c = document.querySelector('.fichecenter') || null;
 		return headerBlockEl._c;
 	}
 

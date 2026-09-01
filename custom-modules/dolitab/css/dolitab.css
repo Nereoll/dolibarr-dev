@@ -208,5 +208,6 @@ tr.dolitab-subtotal-member.included > td { background: var(--dolitab-subtotal-bg
    des lignes se fait par style.display inline pose par selectTab, lequel ne
    tourne que si des onglets existent. Aucune regle de masquage globale ici. */
 
-/* La colonne des montants (fichehalfright) reste toujours visible :
-   l'onglet Infos ne masque que .fichehalfleft. */
+/* Les deux moities de .fichecenter (infos client a gauche, montants HT/
+   TVA/TTC a droite) sont masquees/affichees ensemble par l'onglet Infos --
+   voir headerBlockEl()/toggleHeaderBlock() dans dolitab.js. */

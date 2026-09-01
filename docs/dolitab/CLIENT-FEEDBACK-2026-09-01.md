@@ -76,9 +76,12 @@ Points client concernés :
 
 ## Chantier 4 — Espace perdu en haut de la page de saisie
 
-**Statut : bloqué, en attente d'un visuel.** L'image jointe au message
-client n'est jamais arrivée côté agent. À relancer avec l'utilisateur pour
-obtenir la capture avant de scoper quoi que ce soit.
+**Statut : livré (1.3.2, 2026-09-01).** La capture d'écran, reçue lors
+d'une relance ultérieure, montrait le bloc Montant HT/TVA/TTC
+(`.fichehalfright`) toujours visible sous un onglet produit, laissant un
+grand espace vide à côté et empêchant le tableau de remonter. Corrigé en
+élargissant le masquage de l'onglet Infos (déjà appliqué à
+`.fichehalfleft`) à `.fichecenter` tout entier.
 
 Rappel du contexte déjà en place : l'onglet ★ Infos masque uniquement
 `.fichecenter .fichehalfleft` (colonne de gauche du haut de fiche) —

@@ -46,8 +46,10 @@ Accueil → Configuration → Modules → « Onglets de devis » (roue crantée)
 
 Sur un devis **brouillon**, une barre d'onglets apparaît au-dessus du tableau des lignes.
 
-- **★ Infos** : affiche le bloc d'en-tête natif (remise, dates, conditions…) et masque
-  le tableau des lignes. Les crayons d'édition Dolibarr fonctionnent normalement.
+- **★ Infos** : affiche le bloc d'en-tête natif (remise, dates, conditions…, et le
+  bloc Montant HT/TVA/TTC) et masque le tableau des lignes — les deux masqués
+  ensemble sous un onglet produit, pour laisser le tableau remonter. Les crayons
+  d'édition Dolibarr fonctionnent normalement.
 - **+ Onglet** : crée un onglet. Le **premier** onglet absorbe toutes les lignes
   existantes.
 - **+ Sous-titre** : ajoute un sous-titre rattaché à l'onglet actif ; ✎ renommer,

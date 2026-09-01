@@ -1,5 +1,12 @@
 # ChangeLog — dolitab
 
+## 1.3.2 - 2026-09-01
+- L'onglet ★ Infos masque désormais aussi le bloc Montant HT/TVA/TTC en plus
+  du bloc infos client (remise, dates, conditions) — les deux étaient
+  auparavant masqués séparément, le bloc montants restant toujours visible
+  et laissant un grand espace vide au-dessus du tableau sous un onglet
+  produit.
+
 ## 1.3.1 - 2026-09-01
 - Après l'ajout d'un sous-titre ou d'une ligne de texte libre, la page
   rechargée défile désormais jusqu'à la ligne créée et ouvre directement

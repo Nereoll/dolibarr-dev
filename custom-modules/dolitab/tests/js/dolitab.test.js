@@ -36,7 +36,7 @@ const tabTool = (w, tabId, act) =>
    6 -> onglet 20
 */
 const TABLE = `
-<div class="fichecenter"><div class="fichehalfleft" id="hdr">remise / dates</div></div>
+<div class="fichecenter"><div class="fichehalfleft" id="hdr">remise / dates</div><div class="fichehalfright" id="amounts">montants</div></div>
 <form name="addproduct"><input type="hidden" name="token" value="tok"></form>
 <table id="tablelines"><tbody>
   <tr class="liste_titre"><td>en-tete</td></tr>
@@ -120,7 +120,12 @@ describe('Dolitab — comportement', () => {
 		expect(w.document.getElementById('row-2').style.display).not.toBe('none');
 		expect(w.document.getElementById('row-4').style.display).not.toBe('none'); // meme onglet
 		expect(w.document.getElementById('row-6').style.display).toBe('none');     // autre onglet
-		expect(w.document.getElementById('hdr').style.display).toBe('none');
+		// .fichecenter porte desormais le masquage : infos client (#hdr) ET
+		// montants (#amounts) sont masques ensemble via leur parent commun --
+		// seul le style inline de .fichecenter est modifie par le code, celui
+		// de ses enfants ne l'est jamais directement (d'ou l'assertion sur le
+		// parent, pas sur #hdr/#amounts individuellement).
+		expect(w.document.querySelector('.fichecenter').style.display).toBe('none');
 	});
 
 	it('surligne et ajoute un toggle sur les lignes membres d un sous-total actif', () => {
@@ -194,10 +199,10 @@ describe('Dolitab — comportement', () => {
 		expect(idxMarker).toBe(idxHeader + 1);
 	});
 
-	it('onglet Infos : en-tete visible, tableau masque', () => {
+	it('onglet Infos : en-tete visible (infos ET montants), tableau masque', () => {
 		const w = load();
 		w.document.querySelector('.dolitab-pill[data-tab="infos"]').click();
-		expect(w.document.getElementById('hdr').style.display).not.toBe('none');
+		expect(w.document.querySelector('.fichecenter').style.display).not.toBe('none');
 		expect(w.document.getElementById('tablelines').style.display).toBe('none');
 	});
 
@@ -451,7 +456,7 @@ describe('Dolitab — comportement', () => {
 
 describe('Dolitab — restauration scroll/focus apres ajout (CFG.justCreated)', () => {
 	const TEXT_FIXTURE = `
-	<div class="fichecenter"><div class="fichehalfleft" id="hdr">remise / dates</div></div>
+	<div class="fichecenter"><div class="fichehalfleft" id="hdr">remise / dates</div><div class="fichehalfright" id="amounts">montants</div></div>
 	<form name="addproduct"><input type="hidden" name="token" value="tok"></form>
 	<table id="tablelines"><tbody>
 	  <tr class="liste_titre"><td>en-tete</td></tr>
