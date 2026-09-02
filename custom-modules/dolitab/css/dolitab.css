@@ -1,208 +1,292 @@
 /* dolitab.css — barre d'onglets et bandes de marqueurs sur la fiche devis. */
 
 .dolitab-tabbar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px;
-	margin: 10px 0 0;
-	padding-bottom: 4px;
-	border-bottom: 2px solid #d0d0d0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding-bottom: 4px;
+  border-bottom: 2px solid #d0d0d0;
 }
 
 .dolitab-pill {
-	cursor: pointer;
-	border: 1px solid #bbb;
-	border-bottom: 3px solid var(--dolitab-color, #bbb);
-	background: #f4f4f4;
-	color: inherit;
-	padding: 5px 14px;
-	border-radius: 6px 6px 0 0;
-	font-size: 0.9em;
-	line-height: 1.2;
-	max-width: 260px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid #bbb;
+  border-bottom: 3px solid var(--dolitab-color, #bbb);
+  background: #f4f4f4;
+  color: inherit;
+  padding: 5px 14px;
+  border-radius: 6px 6px 0 0;
+  font-size: 0.9em;
+  line-height: 1.2;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.dolitab-pill:hover { filter: brightness(0.96); }
+.dolitab-pill:hover {
+  filter: brightness(0.96);
+}
 
 .dolitab-pill.active {
-	background: var(--dolitab-color, #A9C9E3);
-	/* --dolitab-text : noir ou blanc, calcule cote JS selon le contraste le plus
+  background: var(--dolitab-color, #a9c9e3);
+  /* --dolitab-text : noir ou blanc, calcule cote JS selon le contraste le plus
 	   favorable sur --dolitab-color (cf. readableTextColor() dans dolitab.js) —
 	   une couleur d'onglet pastel appelle du texte noir, pas blanc. */
-	color: var(--dolitab-text, #fff);
-	font-weight: bold;
-	border-color: var(--dolitab-color, #A9C9E3);
+  color: var(--dolitab-text, #fff);
+  font-weight: bold;
+  border-color: var(--dolitab-color, #a9c9e3);
 }
 
 /* L'onglet Infos ne porte pas de couleur : etat actif neutre. */
-.dolitab-pill[data-tab="infos"] { border-bottom-color: #bbb; }
-.dolitab-pill[data-tab="infos"].active { background: #2c3e50; border-color: #2c3e50; }
+.dolitab-pill[data-tab="infos"] {
+  border-bottom-color: #bbb;
+}
+.dolitab-pill[data-tab="infos"].active {
+  background: #2c3e50;
+  border-color: #2c3e50;
+}
 
 .dolitab-pill-add {
-	font-weight: bold;
-	padding: 5px 10px;
-	border-bottom-color: #bbb;
+  font-weight: bold;
+  padding: 5px 10px;
+  border-bottom-color: #bbb;
 }
 
 /* Onglet = pastille + outils */
-.dolitab-tab { display: inline-flex; align-items: stretch; --dolitab-color: #bbb; }
-.dolitab-tab .dolitab-pill { border-radius: 6px 6px 0 0; }
-.dolitab-tab.active .dolitab-pill { border-radius: 6px 0 0 0; }
+.dolitab-tab {
+  display: inline-flex;
+  align-items: stretch;
+  --dolitab-color: #bbb;
+}
+.dolitab-tab .dolitab-pill {
+  border-radius: 6px 6px 0 0;
+}
+.dolitab-tab.active .dolitab-pill {
+  border-radius: 6px 0 0 0;
+}
 
 .dolitab-tabtools {
-	display: none;
-	align-items: center;
-	gap: 1px;
-	padding: 0 4px;
-	background: var(--dolitab-color, #A9C9E3);
-	border: 1px solid var(--dolitab-color, #A9C9E3);
-	border-bottom: 3px solid var(--dolitab-color, #A9C9E3);
-	border-left: none;
-	border-radius: 0 6px 0 0;
+  display: none;
+  align-items: center;
+  gap: 1px;
+  padding: 0 4px;
+  background: var(--dolitab-color, #a9c9e3);
+  border: 1px solid var(--dolitab-color, #a9c9e3);
+  border-bottom: 3px solid var(--dolitab-color, #a9c9e3);
+  border-left: none;
+  border-radius: 0 6px 0 0;
 }
-.dolitab-tab.active .dolitab-tabtools { display: inline-flex; }
+.dolitab-tab.active .dolitab-tabtools {
+  display: inline-flex;
+}
 
 .dolitab-tabtools .dolitab-act {
-	cursor: pointer;
-	border: 0;
-	background: transparent;
-	color: var(--dolitab-text, #fff);
-	font-size: 0.95em;
-	line-height: 1;
-	padding: 4px 5px;
-	border-radius: 3px;
-	opacity: 0.85;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: var(--dolitab-text, #fff);
+  font-size: 0.95em;
+  line-height: 1;
+  padding: 4px 5px;
+  border-radius: 3px;
+  opacity: 0.85;
 }
-.dolitab-tabtools .dolitab-act:hover { opacity: 1; background: rgba(255, 255, 255, 0.2); }
-.dolitab-tabtools .dolitab-act.dolitab-pagebreak.on { background: rgba(255, 255, 255, 0.35); opacity: 1; }
-.dolitab-tabtools .dolitab-act.dolitab-subtotal.on { background: rgba(255, 255, 255, 0.35); opacity: 1; }
+.dolitab-tabtools .dolitab-act:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.2);
+}
+.dolitab-tabtools .dolitab-act.dolitab-pagebreak.on {
+  background: rgba(255, 255, 255, 0.35);
+  opacity: 1;
+}
+.dolitab-tabtools .dolitab-act.dolitab-subtotal.on {
+  background: rgba(255, 255, 255, 0.35);
+  opacity: 1;
+}
 
 /* actions en ligne sur les bandes de sous-titre */
-.dolitab-marker-actions .dolitab-act { border: 0; background: transparent; cursor: pointer; padding: 0 3px; }
-.dolitab-marker-actions .dolitab-act.dolitab-subtotal-toggle { opacity: 0.5; }
-.dolitab-marker-actions .dolitab-act.dolitab-subtotal-toggle.on { opacity: 1; }
+.dolitab-marker-actions .dolitab-act {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0 3px;
+}
+.dolitab-marker-actions .dolitab-act.dolitab-subtotal-toggle {
+  opacity: 0.5;
+}
+.dolitab-marker-actions .dolitab-act.dolitab-subtotal-toggle.on {
+  opacity: 1;
+}
 
-.dolitab-hint { margin-left: 8px; font-size: 0.85em; color: #777; font-style: italic; }
+.dolitab-hint {
+  margin-left: 8px;
+  font-size: 0.85em;
+  color: #777;
+  font-style: italic;
+}
 
 .dolitab-filo {
-	margin-left: auto;
-	cursor: pointer;
-	border: 1px solid #bbb;
-	background: #f4f4f4;
-	color: inherit;
-	padding: 4px 10px;
-	border-radius: 4px;
-	font-size: 0.85em;
+  margin-left: auto;
+  cursor: pointer;
+  border: 1px solid #bbb;
+  background: #f4f4f4;
+  color: inherit;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 0.85em;
 }
-.dolitab-filo.on { background: #4F81BD; color: #fff; border-color: #3a6ea5; }
+.dolitab-filo.on {
+  background: #4f81bd;
+  color: #fff;
+  border-color: #3a6ea5;
+}
 
 /* Bandes de marqueurs dans le tableau des lignes */
-tr.dolitab-marker > td { padding: 6px 8px; }
+tr.dolitab-marker > td {
+  padding: 6px 8px;
+}
 
 .dolitab-marker-inner {
-	display: flex;
-	align-items: center;
-	gap: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 tr.dolitab-marker.dolitab-tab {
-	background: #eef2f8;
+  background: #eef2f8;
 }
 tr.dolitab-marker.dolitab-tab .dolitab-marker-title {
-	font-weight: bold;
-	font-size: 1.05em;
+  font-weight: bold;
+  font-size: 1.05em;
 }
 /* couleur de l'onglet : liseré vertical sur la cellule (le border sur <tr> ne rend pas) */
 tr.dolitab-marker.dolitab-tab > td.dolitab-marker-cell {
-	border-left: 6px solid var(--dolitab-color, transparent);
+  border-left: 6px solid var(--dolitab-color, transparent);
 }
 
 tr.dolitab-marker.dolitab-subtitle > td.dolitab-marker-cell {
-	background: #f6f6f6;
-	border-left: 5px solid #ccc;
+  background: #f6f6f6;
+  border-left: 5px solid #ccc;
 }
 /* Sous-titre colore : fond teinte clair + lisere gauche soutenu. */
-tr.dolitab-marker.dolitab-subtitle[data-color]:not([data-color=""]) > td.dolitab-marker-cell {
-	background: color-mix(in srgb, var(--dolitab-color) 12%, #fff);
-	border-left-color: var(--dolitab-color);
+tr.dolitab-marker.dolitab-subtitle[data-color]:not([data-color=""])
+  > td.dolitab-marker-cell {
+  background: color-mix(in srgb, var(--dolitab-color) 12%, #fff);
+  border-left-color: var(--dolitab-color);
 }
 tr.dolitab-marker.dolitab-subtitle .dolitab-marker-title {
-	font-style: italic;
+  font-style: italic;
 }
 
 /* Ligne de texte libre : pleine largeur, sans colonnes. */
 tr.dolitab-marker.dolitab-text > td.dolitab-marker-cell {
-	background: #fcfcfa;
-	border-left: 3px dotted #bbb;
+  background: #fcfcfa;
+  border-left: 3px dotted #bbb;
 }
 .dolitab-text-content {
-	flex: 1;
-	white-space: normal;
-	line-height: 1.4;
+  flex: 1;
+  white-space: normal;
+  line-height: 1.4;
 }
 .dolitab-text-content:empty::before {
-	content: attr(data-placeholder);
-	color: #999;
-	font-style: italic;
+  content: attr(data-placeholder);
+  color: #999;
+  font-style: italic;
 }
-.dolitab-text-editor { flex: 1; }
-.dolitab-text-editor textarea { width: 100%; box-sizing: border-box; }
-.dolitab-text-editor button { margin: 4px 4px 0 0; }
+.dolitab-text-editor {
+  flex: 1;
+}
+.dolitab-text-editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.dolitab-text-editor-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
 
-.dolitab-marker-subtotal { color: #555; font-size: 0.9em; }
-.dolitab-marker-amount { font-weight: normal; opacity: 0.85; }
+.dolitab-marker-subtotal {
+  color: #555;
+  font-size: 0.9em;
+}
+.dolitab-marker-amount {
+  font-weight: normal;
+  opacity: 0.85;
+}
 
-.dolitab-marker-actions { margin-left: auto; white-space: nowrap; }
+.dolitab-marker-actions {
+  margin-left: auto;
+  white-space: nowrap;
+}
 .dolitab-marker-actions a,
-.dolitab-marker-actions label { text-decoration: none; margin: 0 3px; cursor: pointer; }
+.dolitab-marker-actions label {
+  text-decoration: none;
+  margin: 0 3px;
+  cursor: pointer;
+}
 
 /* Lignes produit membres d'un sous-total de sous-titre (v2c) */
-tr.dolitab-subtotal-member.included > td { background: var(--dolitab-subtotal-bg, transparent); }
-.dolitab-act.dolitab-subtotal-line-toggle {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	border: 0;
-	background: transparent;
-	cursor: pointer;
-	min-width: 1.4em;
-	margin-right: 6px;
-	padding: 2px;
-	font-size: 0.9em;
-	line-height: 1;
-	opacity: 0.6;
-	vertical-align: middle;
+tr.dolitab-subtotal-member.included > td {
+  background: var(--dolitab-subtotal-bg, transparent);
 }
-.dolitab-act.dolitab-subtotal-line-toggle.on { opacity: 1; }
+.dolitab-act.dolitab-subtotal-line-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-width: 1.4em;
+  margin-right: 6px;
+  padding: 2px;
+  font-size: 0.9em;
+  line-height: 1;
+  opacity: 0.6;
+  vertical-align: middle;
+}
+.dolitab-act.dolitab-subtotal-line-toggle.on {
+  opacity: 1;
+}
 
-.dolitab-pagebreak-toggle { display: inline-flex; align-items: center; }
+.dolitab-pagebreak-toggle {
+  display: inline-flex;
+  align-items: center;
+}
 
 /* Popover de choix de couleur */
 .dolitab-colorpop {
-	position: absolute;
-	z-index: 1000;
-	background: #fff;
-	border: 1px solid #999;
-	padding: 8px;
-	border-radius: 4px;
-	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  position: absolute;
+  z-index: 1000;
+  background: #fff;
+  border: 1px solid #999;
+  padding: 8px;
+  border-radius: 4px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
 .dolitab-swatch {
-	display: inline-block;
-	width: 20px;
-	height: 20px;
-	margin: 2px;
-	border: 1px solid #666;
-	border-radius: 3px;
-	cursor: pointer;
-	vertical-align: middle;
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin: 2px;
+  border: 1px solid #666;
+  border-radius: 3px;
+  cursor: pointer;
+  vertical-align: middle;
 }
-.dolitab-swatch:hover { outline: 2px solid #333; }
-.dolitab-colorpop-custom { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 0.85em; }
+.dolitab-swatch:hover {
+  outline: 2px solid #333;
+}
+.dolitab-colorpop-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 0.85em;
+}
 
 /* Securite : la barre est injectee par le JS (absente sans lui) et le masquage
    des lignes se fait par style.display inline pose par selectTab, lequel ne
@@ -219,6 +303,14 @@ tr.dolitab-subtotal-member.included > td { background: var(--dolitab-subtotal-bg
    mecanisme de glisser-depose ne se declenche pas sur un simple <span>. */
 
 /* Repli accordeon (v3) : le bandeau du sous-titre se replie/deplie au clic. */
-tr.dolitab-marker.dolitab-subtitle .dolitab-marker-inner { cursor: pointer; }
-.dolitab-collapse-indicator { display: inline-block; transition: transform 0.15s ease; }
-tr.dolitab-marker.dolitab-subtitle.dolitab-collapsed .dolitab-collapse-indicator { transform: rotate(-90deg); }
+tr.dolitab-marker.dolitab-subtitle .dolitab-marker-inner {
+  cursor: pointer;
+}
+.dolitab-collapse-indicator {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+tr.dolitab-marker.dolitab-subtitle.dolitab-collapsed
+  .dolitab-collapse-indicator {
+  transform: rotate(-90deg);
+}
