@@ -66,7 +66,12 @@ Sur un devis **brouillon**, une barre d'onglets apparaît au-dessus du tableau d
   voisin, ou les supprimer).
 - **Affichage inversé** : bascule l'ordre des lignes de l'onglet (dernière saisie en
   haut). Purement visuel — l'ordre stocké (`rang`) et le PDF ne changent pas.
-- Ajouter une ligne produit/service : elle est rattachée à l'onglet actif.
+- Ajouter une ligne produit/service : elle est rattachée à l'onglet actif. Le
+  formulaire natif Dolibarr d'ajout de ligne (recherche produit/service,
+  quantité, prix...) apparaît en tête du tableau plutôt qu'en bas — plus
+  besoin de faire défiler la page à chaque ajout sur un devis déjà bien
+  rempli. Purement visuel (même formulaire, mêmes champs), sans effet sur
+  l'ordre des lignes enregistrées ni sur le PDF.
 
 Sans JavaScript ou en cas d'erreur JS : l'écran reste l'écran Dolibarr standard,
 toutes les lignes visibles (aucune donnée masquée de façon irréversible).

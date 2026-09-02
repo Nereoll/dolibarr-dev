@@ -140,9 +140,12 @@ duplication de la configuration CKEditor de Dolibarr.
 
 ## Chantier à ré-évaluer — déplacer le champ de saisie produit en tête de tableau
 
-**Statut : faisabilité incertaine, pas encore brainstormé.** Le formulaire
-d'ajout de ligne produit/service est un formulaire natif Dolibarr, positionné
-par le core en bas du tableau de lignes — pas par dolitab. Le déplacer en
-tête de tableau demanderait vraisemblablement une réorganisation DOM assez
-lourde (voire fragile aux montées de version de Dolibarr) plutôt qu'un hook
-simple. À investiguer avant de s'engager dessus.
+**Statut : livré (1.3.5, 2026-09-02).** Le formulaire natif Dolibarr
+d'ajout de ligne n'est pas un `<form>` séparé mais 2-3 `<tr>` imprimés par
+Dolibarr à la fin du même tableau que les lignes — tous marqués par la
+classe native `nodrag nodrop`, sans collision avec les lignes produit ou
+les marqueurs dolitab. Déplacés côté client (JS) juste après la ligne
+d'en-tête via `insertBefore` — un déplacement de nœuds DOM existants, pas
+une reconstruction, donc sans impact sur les bindings natifs (Select2,
+calcul de prix...) déjà attachés. Aucun fork du core, aucun changement
+serveur.

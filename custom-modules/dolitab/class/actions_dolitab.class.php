@@ -164,7 +164,7 @@ class ActionsDolitab
 		);
 
 		$base = dol_buildpath('/dolitab', 1);
-		$v = '1.3.4';
+		$v = '1.3.5';
 		$out = "\n<!-- dolitab -->\n";
 		$out .= '<link rel="stylesheet" type="text/css" href="'.$base.'/css/dolitab.css?v='.$v.'">'."\n";
 		$out .= '<script>window.DOLITAB_CONFIG='.json_encode($cfg).';</script>'."\n";

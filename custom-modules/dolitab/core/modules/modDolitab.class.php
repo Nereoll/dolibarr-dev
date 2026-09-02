@@ -57,7 +57,7 @@ class modDolitab extends DolibarrModules
 		$this->editor_name = '';
 		$this->editor_url = '';
 
-		$this->version = '1.3.4';
+		$this->version = '1.3.5';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'dolitab@dolitab';
 

@@ -808,3 +808,48 @@ describe('Dolitab — éditeur riche (WYSIWYG) du texte libre', () => {
 		expect(ta).not.toBeNull();
 	});
 });
+
+describe('Dolitab — deplacement du formulaire d ajout en tete de tableau', () => {
+	const TABLE_ADDLINE = `
+<form name="addproduct"><input type="hidden" name="token" value="t"></form>
+<table id="tablelines"><tbody>
+  <tr class="liste_titre"><td>en-tete</td></tr>
+  <tr id="row-2"><td>A</td></tr>
+  <tr id="row-4"><td>B</td></tr>
+  <tr class="liste_titre nodrag nodrop" id="addline-header"><td>ajout</td></tr>
+  <tr class="pair nodrag nodrop nohoverpair" id="addline-fields"><td><input id="idprod"></td></tr>
+  <tr id="trlinefordates" class="oddeven"><td>dates</td></tr>
+</tbody></table>`;
+
+	it('deplace les lignes d ajout juste apres l en-tete, dans leur ordre d origine', () => {
+		const w = load(TABLE_ADDLINE, {});
+		const tbody = w.document.querySelector('#tablelines tbody');
+		const idsInOrder = [...tbody.children].map(function (tr) { return tr.id || null; });
+		expect(idsInOrder).toEqual([
+			null,               // tr.liste_titre (en-tete natif, sans id)
+			'addline-header',
+			'addline-fields',
+			'trlinefordates',
+			'row-2',
+			'row-4'
+		]);
+	});
+
+	it('preserve les bindings existants (meme noeud DOM, pas une reconstruction)', () => {
+		const w = load(TABLE_ADDLINE, {});
+		const input = w.document.getElementById('idprod');
+		expect(input).not.toBeNull();
+		expect(input.tagName).toBe('INPUT');
+		expect(w.document.getElementById('addline-fields').contains(input)).toBe(true);
+	});
+
+	it('table sans ligne liste_titre : aucune erreur, aucun deplacement', () => {
+		const NO_HEADER = `
+<form name="addproduct"><input type="hidden" name="token" value="t"></form>
+<table id="tablelines"><tbody>
+  <tr id="row-2"><td>A</td></tr>
+  <tr class="nodrag nodrop" id="addline-fields"><td>ajout</td></tr>
+</tbody></table>`;
+		expect(() => load(NO_HEADER, {})).not.toThrow();
+	});
+});

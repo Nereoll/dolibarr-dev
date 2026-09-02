@@ -190,6 +190,24 @@
     return document.getElementById("tablelines");
   }
 
+  /* Deplace les lignes natives du formulaire d'ajout (objectline_create.tpl.php,
+     imprimees par Dolibarr a la fin du tableau) juste apres la ligne d'en-tete,
+     pour eviter de faire defiler la page a chaque ajout sur un devis deja bien
+     rempli. Deplacement de noeuds DOM EXISTANTS (insertBefore), pas une
+     reconstruction via innerHTML : tous les bindings natifs deja attaches
+     (Select2 sur #idprod, calcul prix/quantite...) restent intacts, ce sont
+     les memes elements, juste repositionnes. */
+  function moveAddLineRowsToTop(table) {
+    var header = table.querySelector("tr.liste_titre");
+    if (!header) return;
+    var rows = table.querySelectorAll("tr.nodrag.nodrop, #trlinefordates");
+    var anchor = header;
+    [].forEach.call(rows, function (tr) {
+      anchor.parentNode.insertBefore(tr, anchor.nextSibling);
+      anchor = tr;
+    });
+  }
+
   function tableRows(table) {
     var tbody = table.tBodies && table.tBodies[0] ? table.tBodies[0] : table;
     return [].filter.call(tbody.children || [], function (el) {
@@ -902,6 +920,8 @@
 
     var table = findLinesTable();
     if (!table) return; // pas de tableau de lignes -> on ne fait rien
+
+    moveAddLineRowsToTop(table);
 
     STATE.table = table;
     STATE.rows = tableRows(table);

@@ -1,5 +1,13 @@
 # ChangeLog — dolitab
 
+## 1.3.5 - 2026-09-02
+- Le formulaire natif Dolibarr d'ajout de ligne produit/service (et, si
+  activée, sa ligne de plage de dates) apparaît désormais en tête du
+  tableau des lignes plutôt qu'en bas — plus besoin de faire défiler la
+  page à chaque ajout sur un devis déjà bien rempli. Déplacement purement
+  visuel côté écran (mêmes champs, même comportement de saisie), sans
+  effet sur l'ordre des lignes enregistrées ni sur le PDF.
+
 ## 1.3.4 - 2026-09-02
 - Le texte libre s'édite désormais avec l'éditeur riche natif de Dolibarr
   (CKEditor, le même que sur les descriptions de ligne produit) quand le
