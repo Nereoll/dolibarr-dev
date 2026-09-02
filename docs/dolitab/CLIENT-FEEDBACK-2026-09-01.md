@@ -126,13 +126,17 @@ l'utilisateur.
 
 ## Point d'interrogation non classé — WYSIWYG
 
-**Statut : pas encore brainstormé, portée incertaine.** Le texte libre
-dolitab n'est éditable qu'en texte brut (`<textarea>` dans
-`js/dolitab.js::editText()`, converti en `<br>` à la sauvegarde) — pas de
-gras/couleur/police. Passer à un éditeur riche est un chantier
-significativement plus gros que les autres (choix d'éditeur, stockage HTML,
-sécurité du contenu affiché) — à traiter séparément si le besoin est
-confirmé prioritaire, pas en même temps que les correctifs UX ci-dessus.
+**Statut : livré (1.3.4, 2026-09-02).** Confirmé avec l'utilisateur : le
+client a déjà l'éditeur riche natif de Dolibarr (CKEditor) actif sur son
+installation pour les lignes produit standard — la demande portait
+uniquement sur le texte libre dolitab qui y échappait. Chantier finalement
+petit : la sauvegarde (`restricthtml`) et le rendu (écran et PDF) étaient
+déjà compatibles avec du HTML riche, seul l'éditeur en lui-même
+(`<textarea>` brut) manquait. `editText()` bascule désormais sur
+`CKEDITOR.replace()` — le même éditeur, la même barre d'outils que sur les
+lignes produit natives — quand `FCKEDITOR_ENABLE_DETAILS` est actif, avec
+repli automatique et sans régression sinon. Aucun éditeur maison, aucune
+duplication de la configuration CKEditor de Dolibarr.
 
 ## Chantier à ré-évaluer — déplacer le champ de saisie produit en tête de tableau
 

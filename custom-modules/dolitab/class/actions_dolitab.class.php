@@ -123,6 +123,17 @@ class ActionsDolitab
 			'membership' => (object) $membership, // objet JSON {lineId: tabId}
 			'subtotalMembers' => (object) $subtotalMembers, // objet JSON {lineId: {included, color}}
 			'justCreated' => $this->justCreatedMarker, // {type, lineid} si un sous-titre/texte vient d'etre cree, sinon null
+			// Meme logique que Dolibarr pour ses propres lignes produit
+			// (core/tpl/objectline_edit.tpl.php) : la barre reduite pour les
+			// descriptions courtes, la barre complete si ce reglage global est
+			// active. CKEDITOR (script + config des barres nommees) est deja
+			// charge sur la page des que le module fckeditor est actif, quel
+			// que soit ce reglage -- js/dolitab.js verifie donc aussi
+			// `typeof CKEDITOR !== 'undefined'` avant de l'utiliser.
+			'wysiwyg' => array(
+				'enable' => getDolGlobalInt('FCKEDITOR_ENABLE_DETAILS'),
+				'toolbar' => getDolGlobalString('FCKEDITOR_ENABLE_DETAILS_FULL') ? 'dolibarr_notes' : 'dolibarr_details',
+			),
 			'i18n' => array(
 				'infos' => $langs->transnoentitiesnoconv('DolitabTabInfos'),
 				'filo' => $langs->transnoentitiesnoconv('DolitabFilo'),
@@ -153,7 +164,7 @@ class ActionsDolitab
 		);
 
 		$base = dol_buildpath('/dolitab', 1);
-		$v = '1.3.3';
+		$v = '1.3.4';
 		$out = "\n<!-- dolitab -->\n";
 		$out .= '<link rel="stylesheet" type="text/css" href="'.$base.'/css/dolitab.css?v='.$v.'">'."\n";
 		$out .= '<script>window.DOLITAB_CONFIG='.json_encode($cfg).';</script>'."\n";

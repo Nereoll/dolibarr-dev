@@ -644,6 +644,7 @@
       ""
     ).replace(/<br\s*\/?>/gi, "\n");
     ta.rows = 3;
+
     var save = document.createElement("button");
     save.type = "button";
     save.className = "button smallpaddingimp";
@@ -660,17 +661,53 @@
     box.appendChild(buttonbox);
     content.style.display = "none";
     content.parentNode.insertBefore(box, content.nextSibling);
-    ta.focus();
+
+    // Editeur riche natif Dolibarr si disponible (CFG.wysiwyg calcule
+    // cote serveur dans ActionsDolitab::addHtmlHeader() + script CKEditor
+    // deja charge par main.inc.php quand le module fckeditor est actif).
+    // Repli sur le textarea brut ci-dessus sinon -- aucune regression.
+    // CKEDITOR.replace() exige que l'element soit deja attache au DOM
+    // (sinon erreur "editor-incorrect-element", confirmee en Docker) --
+    // d'ou l'appel APRES l'insertion de `box` ci-dessus, pas avant.
+    var editorInstance = null;
+    if (
+      CFG.wysiwyg &&
+      CFG.wysiwyg.enable &&
+      typeof window.CKEDITOR !== "undefined"
+    ) {
+      ta.id = "dolitab-text-ta-" + lineid;
+      editorInstance = window.CKEDITOR.replace(ta.id, {
+        customConfig:
+          typeof window.ckeditorConfig !== "undefined"
+            ? window.ckeditorConfig
+            : "",
+        toolbar: CFG.wysiwyg.toolbar,
+        toolbarStartupExpanded: true,
+        height: 150,
+      });
+    }
+    if (!editorInstance) ta.focus();
 
     cancel.addEventListener("click", function () {
+      if (editorInstance) {
+        editorInstance.destroy();
+        editorInstance = null;
+      }
       box.parentNode.removeChild(box);
       content.style.display = "";
     });
     save.addEventListener("click", function () {
+      var html = editorInstance
+        ? editorInstance.getData()
+        : ta.value.replace(/\n/g, "<br>");
+      if (editorInstance) {
+        editorInstance.destroy();
+        editorInstance = null;
+      }
       postAction({
         action: "dolitab_edittext",
         lineid: lineid,
-        dolitab_html: ta.value.replace(/\n/g, "<br>"),
+        dolitab_html: html,
       });
     });
   }

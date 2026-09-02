@@ -1,5 +1,12 @@
 # ChangeLog — dolitab
 
+## 1.3.4 - 2026-09-02
+- Le texte libre s'édite désormais avec l'éditeur riche natif de Dolibarr
+  (CKEditor, le même que sur les descriptions de ligne produit) quand le
+  réglage `FCKEDITOR_ENABLE_DETAILS` est actif — gras, italique, couleur,
+  police... Repli automatique sur le simple champ texte si ce réglage ou le
+  module `fckeditor` est désactivé, sans aucune perte de fonctionnalité.
+
 ## 1.3.3 - 2026-09-01
 - Les lignes sous-titre et texte libre sont désormais glissables (comme une
   ligne produit), pour pouvoir remonter un sous-titre au-dessus d'articles

@@ -56,7 +56,10 @@ Sur un devis **brouillon**, une barre d'onglets apparaît au-dessus du tableau d
   🎨 couleur (fond teinté clair + liseré), 🗑 supprimer.
 - **+ Texte** : ajoute une ligne de texte libre pleine largeur, rattachée à l'onglet
   actif, éditée en place (✎ ouvre un champ multi-lignes ; 🗑 supprime). Distincte d'un
-  produit/service, sans prix ni quantité.
+  produit/service, sans prix ni quantité. L'édition (✎) utilise l'éditeur riche natif
+  de Dolibarr (CKEditor — gras, italique, couleur, police...) si le réglage
+  `FCKEDITOR_ENABLE_DETAILS` est actif sur le site, avec repli automatique sur un
+  simple champ texte sinon — aucune configuration supplémentaire côté dolitab.
 - Cliquer un onglet le sélectionne (pastille pleine couleur) et affiche sa mini-barre
   d'outils : **✎** renommer · **🎨** couleur (palette + roue) · **✂** saut de page PDF ·
   **◀ ▶** réordonner · **🗑** supprimer (avec choix : rattacher les lignes à l'onglet

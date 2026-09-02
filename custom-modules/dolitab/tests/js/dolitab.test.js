@@ -719,3 +719,92 @@ describe('Dolitab — repli accordeon d un sous-titre', () => {
 		expect(body.get('value')).toBe('1');
 	});
 });
+
+describe('Dolitab — éditeur riche (WYSIWYG) du texte libre', () => {
+	const TABLE_TEXT = `
+<form name="addproduct"><input type="hidden" name="token" value="t"></form>
+<table id="tablelines"><tbody>
+  <tr class="liste_titre"><td>h</td></tr>
+  ${marker('tab', 10, '#C0504D', 'Prépa')}
+  <tr id="row-2"><td>A</td></tr>
+  ${marker('text', 30, '', 'Note libre')}
+  ${marker('tab', 20, '#9BBB59', 'Pose')}
+  <tr id="row-6"><td>C</td></tr>
+</tbody></table>`;
+	const MEMB_TEXT = { 10: 10, 2: 10, 30: 10, 20: 20, 6: 20 };
+
+	function fakeCkeditor() {
+		return {
+			instances: {},
+			replace: function (id, opts) {
+				var inst = {
+					_data: '',
+					_opts: opts,
+					getData: function () { return this._data; },
+					destroy: function () { delete this._owner.instances[id]; }
+				};
+				inst._owner = this;
+				this.instances[id] = inst;
+				return inst;
+			}
+		};
+	}
+
+	it('CKEditor actif : remplace le textarea par CKEDITOR.replace() avec le bon id et la bonne barre', () => {
+		const w = load(TABLE_TEXT, { tabs: CFG.tabs, membership: MEMB_TEXT, wysiwyg: { enable: 1, toolbar: 'dolibarr_details' } });
+		w.CKEDITOR = fakeCkeditor();
+		w.document.querySelector('tr[data-lineid="30"] .dolitab-act[data-act="edittext"]').click();
+		const ta = w.document.querySelector('tr[data-lineid="30"] .dolitab-text-editor textarea');
+		expect(ta).not.toBeNull();
+		expect(ta.id).toBe('dolitab-text-ta-30');
+		expect(w.CKEDITOR.instances['dolitab-text-ta-30']).toBeDefined();
+		expect(w.CKEDITOR.instances['dolitab-text-ta-30']._opts.toolbar).toBe('dolibarr_details');
+	});
+
+	it('Enregistrer avec CKEditor actif : poste getData(), pas ta.value, et detruit l\'instance', () => {
+		const w = load(TABLE_TEXT, { tabs: CFG.tabs, membership: MEMB_TEXT, wysiwyg: { enable: 1, toolbar: 'dolibarr_details' } });
+		w.CKEDITOR = fakeCkeditor();
+		let submitted = null;
+		w.HTMLFormElement.prototype.submit = function () { submitted = this; };
+		w.document.querySelector('tr[data-lineid="30"] .dolitab-act[data-act="edittext"]').click();
+		const inst = w.CKEDITOR.instances['dolitab-text-ta-30'];
+		inst._data = 'contenu <b>riche</b>';
+		w.document.querySelector('tr[data-lineid="30"] .dolitab-text-editor button').click();
+		const data = Object.fromEntries([...submitted.querySelectorAll('input')].map(i => [i.name, i.value]));
+		expect(data.action).toBe('dolitab_edittext');
+		expect(data.dolitab_html).toBe('contenu <b>riche</b>');
+		expect(w.CKEDITOR.instances['dolitab-text-ta-30']).toBeUndefined();
+	});
+
+	it('Annuler avec CKEditor actif : detruit l\'instance et restaure la vue d\'origine', () => {
+		const w = load(TABLE_TEXT, { tabs: CFG.tabs, membership: MEMB_TEXT, wysiwyg: { enable: 1, toolbar: 'dolibarr_details' } });
+		w.CKEDITOR = fakeCkeditor();
+		w.document.querySelector('tr[data-lineid="30"] .dolitab-act[data-act="edittext"]').click();
+		expect(w.CKEDITOR.instances['dolitab-text-ta-30']).toBeDefined();
+		const buttons = w.document.querySelectorAll('tr[data-lineid="30"] .dolitab-text-editor button');
+		buttons[1].click(); // 2e bouton = Annuler (cree/ajoute apres Enregistrer dans editText())
+		expect(w.CKEDITOR.instances['dolitab-text-ta-30']).toBeUndefined();
+		expect(w.document.querySelector('tr[data-lineid="30"] .dolitab-text-editor')).toBeNull();
+		expect(w.document.querySelector('tr[data-lineid="30"] .dolitab-text-content').style.display).toBe('');
+	});
+
+	it('CFG.wysiwyg.enable = 0 : repli sur le textarea brut, aucun appel a CKEDITOR.replace', () => {
+		const w = load(TABLE_TEXT, { tabs: CFG.tabs, membership: MEMB_TEXT, wysiwyg: { enable: 0, toolbar: 'dolibarr_details' } });
+		w.CKEDITOR = fakeCkeditor();
+		w.document.querySelector('tr[data-lineid="30"] .dolitab-act[data-act="edittext"]').click();
+		expect(Object.keys(w.CKEDITOR.instances).length).toBe(0);
+		const ta = w.document.querySelector('tr[data-lineid="30"] .dolitab-text-editor textarea');
+		expect(ta).not.toBeNull();
+		expect(ta.id).toBe('');
+	});
+
+	it('window.CKEDITOR absent : repli sur le textarea brut sans erreur, meme avec wysiwyg.enable=1', () => {
+		const w = load(TABLE_TEXT, { tabs: CFG.tabs, membership: MEMB_TEXT, wysiwyg: { enable: 1, toolbar: 'dolibarr_details' } });
+		// w.CKEDITOR volontairement non defini.
+		expect(() => {
+			w.document.querySelector('tr[data-lineid="30"] .dolitab-act[data-act="edittext"]').click();
+		}).not.toThrow();
+		const ta = w.document.querySelector('tr[data-lineid="30"] .dolitab-text-editor textarea');
+		expect(ta).not.toBeNull();
+	});
+});
