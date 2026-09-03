@@ -38,17 +38,18 @@ trait ActionsDolitabAssets
 		global $langs, $conf;
 
 		$context = isset($parameters['context']) ? $parameters['context'] : '';
-		if (strpos($context, 'propalcard') === false) {
+		if (strpos($context, 'propalcard') === false && strpos($context, 'ordercard') === false) {
 			return 0;
 		}
 
 		$langs->load('dolitab@dolitab');
 
-		// Id de la propale : globale $object si disponible, sinon parametre d'URL.
+		// Id du devis/commande : globale $object si disponible, sinon parametre d'URL.
 		$propalId = 0;
-		if (!empty($GLOBALS['object']) && is_object($GLOBALS['object'])
-			&& isset($GLOBALS['object']->element) && $GLOBALS['object']->element === 'propal') {
+		$currentElement = 'propal';
+		if (!empty($GLOBALS['object']) && is_object($GLOBALS['object']) && $this->isSupportedElement($GLOBALS['object'])) {
 			$propalId = (int) $GLOBALS['object']->id;
+			$currentElement = $GLOBALS['object']->element;
 		}
 		if (!$propalId) {
 			$propalId = GETPOSTINT('id');
@@ -66,8 +67,7 @@ trait ActionsDolitabAssets
 		$tabs = array();
 		$membership = array();
 		$subtotalMembers = array();
-		if (!empty($GLOBALS['object']) && is_object($GLOBALS['object'])
-			&& isset($GLOBALS['object']->element) && $GLOBALS['object']->element === 'propal'
+		if (!empty($GLOBALS['object']) && is_object($GLOBALS['object']) && $this->isSupportedElement($GLOBALS['object'])
 			&& !empty($GLOBALS['object']->lines) && is_array($GLOBALS['object']->lines)) {
 			$lines = $GLOBALS['object']->lines;
 			$tabs = Dolitab::tabList($lines);
@@ -77,6 +77,7 @@ trait ActionsDolitabAssets
 
 		$cfg = array(
 			'propalId' => $propalId,
+			'element' => $currentElement,
 			'filo' => $filo,
 			'palette' => $palette,
 			'defaultColor' => getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#A9C9E3'),

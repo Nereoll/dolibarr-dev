@@ -34,6 +34,9 @@ class ActionsDolitab
 {
 	use ActionsDolitabAssets, ActionsDolitabPdf, ActionsDolitabRender, ActionsDolitabActions, ActionsDolitabLineOps;
 
+	/** Types d'objet supportes par dolitab. */
+	const SUPPORTED_ELEMENTS = array('propal', 'commande');
+
 	/** @var DoliDB */
 	public $db;
 
@@ -63,5 +66,42 @@ class ActionsDolitab
 	public function __construct($db)
 	{
 		$this->db = $db;
+	}
+
+	/** @param CommonObject $object @return bool */
+	private function isSupportedElement($object)
+	{
+		return is_object($object) && isset($object->element)
+			&& in_array($object->element, self::SUPPORTED_ELEMENTS, true);
+	}
+
+	/** @param CommonObject $object @return string module de droits Dolibarr ('propal'|'commande') */
+	private function rightsModule($object)
+	{
+		return $object->element === 'commande' ? 'commande' : 'propal';
+	}
+
+	/** @param CommonObject $object @return string nom de table des lignes ('propaldet'|'commandedet') */
+	private function lineTable($object)
+	{
+		return $object->element === 'commande' ? 'commandedet' : 'propaldet';
+	}
+
+	/**
+	 * Instancie l'objet-ligne natif adapte au type de $object, pour lire/ecrire
+	 * un extrafield sur une ligne EXISTANTE (setExtraField()) -- createMarker()
+	 * n'utilise plus cette instanciation, voir ActionsDolitabLineOps.
+	 *
+	 * @param  CommonObject $object
+	 * @return PropaleLigne|OrderLine
+	 */
+	private function lineObject($object)
+	{
+		if ($object->element === 'commande') {
+			require_once DOL_DOCUMENT_ROOT.'/commande/class/orderline.class.php';
+			return new OrderLine($this->db);
+		}
+		require_once DOL_DOCUMENT_ROOT.'/comm/propal/class/propal.class.php';
+		return new PropaleLigne($this->db);
 	}
 }
