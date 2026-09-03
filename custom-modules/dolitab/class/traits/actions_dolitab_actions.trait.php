@@ -35,7 +35,7 @@ trait ActionsDolitabActions
 	{
 		global $langs, $user;
 
-		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
+		if (!$this->isSupportedElement($object)) {
 			return 0;
 		}
 
@@ -46,7 +46,7 @@ trait ActionsDolitabActions
 
 		$langs->load('dolitab@dolitab');
 
-		if (!$user->hasRight('propal', 'creer') || (isset($object->statut) && $object->statut != 0)) {
+		if (!$user->hasRight($this->rightsModule($object), 'creer') || (isset($object->statut) && $object->statut != 0)) {
 			setEventMessages($langs->trans('NotEnoughPermissions'), null, 'errors');
 			$action = '';
 			return 0;
@@ -108,7 +108,7 @@ trait ActionsDolitabActions
 			$label = GETPOST('dolitab_label', 'alphanohtml');
 			$line = $this->findLine($object, $lineid);
 			if ($line && Dolitab::isMarker($line)) {
-				$this->db->query('UPDATE '.MAIN_DB_PREFIX."propaldet SET description='".$this->db->escape($label)."' WHERE rowid=".((int) $lineid));
+				$this->db->query('UPDATE '.MAIN_DB_PREFIX.$this->lineTable($object)." SET description='".$this->db->escape($label)."' WHERE rowid=".((int) $lineid));
 				$this->reloadLines($object);
 				setEventMessages($langs->trans('RecordSaved'), null);
 			}
@@ -121,7 +121,7 @@ trait ActionsDolitabActions
 			$val = GETPOSTINT('value') ? 1 : 0;
 			$line = $this->findLine($object, $lineid);
 			if ($line && Dolitab::isTab($line)) {
-				$this->setExtraField($lineid, 'dolitab_page_break', $val);
+				$this->setExtraField($object, $lineid, 'dolitab_page_break', $val);
 				$this->reloadLines($object);
 			}
 			$action = '';
@@ -136,7 +136,7 @@ trait ActionsDolitabActions
 			$val = GETPOSTINT('value') ? 1 : 0;
 			$line = $this->findLine($object, $lineid);
 			if ($line && Dolitab::dolitabType($line) === Dolitab::TYPE_SUBTITLE) {
-				$this->setExtraField($lineid, 'dolitab_collapsed', $val);
+				$this->setExtraField($object, $lineid, 'dolitab_collapsed', $val);
 			}
 			$action = '';
 			return 1;
@@ -147,7 +147,7 @@ trait ActionsDolitabActions
 			$val = GETPOSTINT('value') ? 1 : 0;
 			$line = $this->findLine($object, $lineid);
 			if ($line && Dolitab::isMarker($line)) {
-				$this->setExtraField($lineid, 'dolitab_pdf_subtotal', $val);
+				$this->setExtraField($object, $lineid, 'dolitab_pdf_subtotal', $val);
 				$this->reloadLines($object);
 			}
 			$action = '';
@@ -159,7 +159,7 @@ trait ActionsDolitabActions
 			$val = GETPOSTINT('value') ? 1 : 0;
 			$line = $this->findLine($object, $lineid);
 			if ($line && !Dolitab::isMarker($line)) {
-				$this->setExtraField($lineid, 'dolitab_subtotal_exclude', $val);
+				$this->setExtraField($object, $lineid, 'dolitab_subtotal_exclude', $val);
 				$this->reloadLines($object);
 			}
 			$action = '';
@@ -176,7 +176,7 @@ trait ActionsDolitabActions
 			}
 			$line = $this->findLine($object, $lineid);
 			if ($line && Dolitab::isMarker($line)) {
-				$this->setExtraField($lineid, 'dolitab_color', $color);
+				$this->setExtraField($object, $lineid, 'dolitab_color', $color);
 				$this->reloadLines($object);
 				setEventMessages($langs->trans('RecordSaved'), null);
 			}
@@ -201,7 +201,7 @@ trait ActionsDolitabActions
 			$html = GETPOST('dolitab_html', 'restricthtml');
 			$line = $this->findLine($object, $lineid);
 			if ($line && Dolitab::isText($line)) {
-				$this->db->query('UPDATE '.MAIN_DB_PREFIX."propaldet SET description='".$this->db->escape($html)."' WHERE rowid=".((int) $lineid));
+				$this->db->query('UPDATE '.MAIN_DB_PREFIX.$this->lineTable($object)." SET description='".$this->db->escape($html)."' WHERE rowid=".((int) $lineid));
 				$this->reloadLines($object);
 				setEventMessages($langs->trans('RecordSaved'), null);
 			}
@@ -221,10 +221,10 @@ trait ActionsDolitabActions
 			$other = $idx + $dir;
 			if ($idx >= 0 && isset($tabs[$other])) {
 				$otherId = (int) $tabs[$other]['lineid'];
-				$rangA = $this->lineRang($lineid);
-				$rangB = $this->lineRang($otherId);
-				$this->db->query('UPDATE '.MAIN_DB_PREFIX.'propaldet SET rang='.((int) $rangB).' WHERE rowid='.$lineid);
-				$this->db->query('UPDATE '.MAIN_DB_PREFIX.'propaldet SET rang='.((int) $rangA).' WHERE rowid='.$otherId);
+				$rangA = $this->lineRang($object, $lineid);
+				$rangB = $this->lineRang($object, $otherId);
+				$this->db->query('UPDATE '.MAIN_DB_PREFIX.$this->lineTable($object).' SET rang='.((int) $rangB).' WHERE rowid='.$lineid);
+				$this->db->query('UPDATE '.MAIN_DB_PREFIX.$this->lineTable($object).' SET rang='.((int) $rangA).' WHERE rowid='.$otherId);
 				$this->reloadLines($object);
 				setEventMessages($langs->trans('RecordSaved'), null);
 			}
@@ -269,10 +269,10 @@ trait ActionsDolitabActions
 				if ($mode === 'delete') {
 					$this->deleteLine($object, $id);
 				} elseif ($fallback > 0) {
-					$this->setExtraField($id, 'dolitab_fk_tab', $fallback);
+					$this->setExtraField($object, $id, 'dolitab_fk_tab', $fallback);
 				} else {
 					// plus aucun onglet : on detache
-					$this->setExtraField($id, 'dolitab_fk_tab', '');
+					$this->setExtraField($object, $id, 'dolitab_fk_tab', '');
 				}
 			}
 			$this->deleteLine($object, $lineid);
@@ -301,7 +301,7 @@ trait ActionsDolitabActions
 		if ($action !== 'dolitab_ask_delete') {
 			return 0;
 		}
-		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
+		if (!$this->isSupportedElement($object)) {
 			return 0;
 		}
 
