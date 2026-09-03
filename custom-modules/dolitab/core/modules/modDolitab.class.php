@@ -74,7 +74,7 @@ class modDolitab extends DolibarrModules
 			'css' => array(),
 			'js' => array(),
 			// Contextes de hook geres par le module (chargement JS/CSS via addHtmlHeader dans ce contexte)
-			'hooks' => array('propalcard', 'pdfgeneration'),
+			'hooks' => array('propalcard', 'ordercard', 'pdfgeneration'),
 		);
 
 		// Repertoires de donnees a creer a l'activation
@@ -150,6 +150,18 @@ class modDolitab extends DolibarrModules
 		$extrafields->addExtraField('dolitab_fk_tab', 'Dolitab - onglet de rattachement', 'int', 104, 11, 'propaldet', 0, 0, '', '', 1, '', 0);
 		$extrafields->addExtraField('dolitab_pdf_subtotal', 'Dolitab - afficher le sous-total PDF', 'boolean', 105, 1, 'propaldet', 0, 0, '1', '', 1, '', 0);
 		$extrafields->addExtraField('dolitab_subtotal_exclude', 'Dolitab - exclure du sous-total', 'boolean', 106, 1, 'propaldet', 0, 0, '0', '', 1, '', 0);
+
+		// Memes extrafields sur commandedet -- actif uniquement si le module
+		// Commande est lui-meme deja actif chez le client (depends volontairement
+		// inchange, voir le spec de ce chantier : ne jamais forcer l'activation
+		// d'un module metier comme effet de bord de dolitab).
+		$extrafields->addExtraField('dolitab_type', 'Dolitab - type de marqueur', 'varchar', 100, 10, 'commandedet', 0, 0, '', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_color', 'Dolitab - couleur onglet', 'varchar', 101, 7, 'commandedet', 0, 0, '', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_collapsed', 'Dolitab - replie', 'boolean', 102, 1, 'commandedet', 0, 0, '', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_page_break', 'Dolitab - saut de page PDF', 'boolean', 103, 1, 'commandedet', 0, 0, '1', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_fk_tab', 'Dolitab - onglet de rattachement', 'int', 104, 11, 'commandedet', 0, 0, '', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_pdf_subtotal', 'Dolitab - afficher le sous-total PDF', 'boolean', 105, 1, 'commandedet', 0, 0, '1', '', 1, '', 0);
+		$extrafields->addExtraField('dolitab_subtotal_exclude', 'Dolitab - exclure du sous-total', 'boolean', 106, 1, 'commandedet', 0, 0, '0', '', 1, '', 0);
 		// Pas d'extrafield dolitab_filo : c'est un reglage d'affichage pur, utile
 		// uniquement au redacteur pendant la saisie, sans aucun impact sur le devis
 		// lui-meme (PDF ou donnees) -> stocke en localStorage cote client (js/dolitab.js),
