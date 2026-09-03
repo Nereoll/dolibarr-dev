@@ -38,25 +38,36 @@ trait ActionsDolitabLineOps
 	 */
 	private function createMarker(&$object, $type, $label, $fkTab = 0)
 	{
+		$arrayOptions = array('options_dolitab_type' => $type);
+		if ($type === Dolitab::TYPE_TAB) {
+			$arrayOptions['options_dolitab_color'] = getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#A9C9E3');
+			$arrayOptions['options_dolitab_page_break'] = getDolGlobalInt('DOLITAB_PAGEBREAK_DEFAULT', 1) ? 1 : 0;
+			$arrayOptions['options_dolitab_pdf_subtotal'] = 1;
+		} else {
+			if ($type === Dolitab::TYPE_SUBTITLE) {
+				$arrayOptions['options_dolitab_pdf_subtotal'] = 1;
+			}
+			if ($fkTab > 0) {
+				$arrayOptions['options_dolitab_fk_tab'] = (int) $fkTab;
+			}
+		}
+
 		// Ligne texte : product_type 0, pas de produit, qty 1, prix 0 -> total 0.
+		// Arguments nommes : Propal::addline() et Commande::addline() ont un
+		// ordre positionnel different mais partagent les memes noms pour tous
+		// les parametres utilises ici -- un seul appel fonctionne pour les
+		// deux types, extrafields inclus directement (plus besoin de
+		// recharger la ligne apres coup).
 		$res = $object->addline(
-			$label,   // desc
-			0,        // pu_ht
-			1,        // qty
-			0,        // txtva
-			0, 0,     // localtax1, localtax2
-			0,        // fk_product
-			0,        // remise_percent
-			'HT',     // price_base_type
-			0,        // pu_ttc
-			0,        // info_bits
-			0,        // type (product_type)
-			-1,       // rang (append)
-			0,        // special_code
-			0,        // fk_parent_line
-			0, 0,     // fk_fournprice, pa_ht
-			'',       // label
-			'', ''    // date_start, date_end
+			desc: $label,
+			pu_ht: 0,
+			qty: 1,
+			txtva: 0,
+			fk_product: 0,
+			price_base_type: 'HT',
+			type: 0,
+			rang: -1,
+			array_options: $arrayOptions
 		);
 
 		if ($res <= 0) {
@@ -65,30 +76,8 @@ trait ActionsDolitabLineOps
 			return 0;
 		}
 
-		$lineid = (int) $res;
-
-		// Ecriture des extrafields via l'API native de la ligne.
-		require_once DOL_DOCUMENT_ROOT.'/comm/propal/class/propal.class.php';
-		$pline = new PropaleLigne($this->db);
-		if ($pline->fetch($lineid) > 0) {
-			$pline->array_options['options_dolitab_type'] = $type;
-			if ($type === Dolitab::TYPE_TAB) {
-				$pline->array_options['options_dolitab_color'] = getDolGlobalString('DOLITAB_DEFAULT_COLOR', '#A9C9E3');
-				$pline->array_options['options_dolitab_page_break'] = getDolGlobalInt('DOLITAB_PAGEBREAK_DEFAULT', 1) ? 1 : 0;
-				$pline->array_options['options_dolitab_pdf_subtotal'] = 1;
-			} else {
-				if ($type === Dolitab::TYPE_SUBTITLE) {
-					$pline->array_options['options_dolitab_pdf_subtotal'] = 1;
-				}
-				if ($fkTab > 0) {
-					$pline->array_options['options_dolitab_fk_tab'] = (int) $fkTab;
-				}
-			}
-			$pline->insertExtraFields();
-		}
-
 		$this->reloadLines($object);
-		return $lineid;
+		return (int) $res;
 	}
 
 	/**
@@ -141,19 +130,20 @@ trait ActionsDolitabLineOps
 			}
 			$cur = (int) Dolitab::opt($l, 'dolitab_fk_tab');
 			if ($cur <= 0) {
-				$this->setExtraField((int) $l->id, 'dolitab_fk_tab', (int) $tabLineId);
+				$this->setExtraField($object, (int) $l->id, 'dolitab_fk_tab', (int) $tabLineId);
 			}
 		}
 		$this->reloadLines($object);
 	}
 
 	/**
-	 * @param  int $lineid
+	 * @param  CommonObject $object
+	 * @param  int          $lineid
 	 * @return int rang de la ligne (0 si introuvable)
 	 */
-	private function lineRang($lineid)
+	private function lineRang($object, $lineid)
 	{
-		$r = $this->db->query('SELECT rang FROM '.MAIN_DB_PREFIX.'propaldet WHERE rowid='.((int) $lineid));
+		$r = $this->db->query('SELECT rang FROM '.MAIN_DB_PREFIX.$this->lineTable($object).' WHERE rowid='.((int) $lineid));
 		$o = $r ? $this->db->fetch_object($r) : null;
 		return $o ? (int) $o->rang : 0;
 	}
@@ -168,28 +158,30 @@ trait ActionsDolitabLineOps
 	private function deleteLine(&$object, $lineid)
 	{
 		global $user;
-		if (method_exists($object, 'deleteLine')) {
+		if ($object->element === 'commande' && method_exists($object, 'deleteLine')) {
+			$object->deleteLine($user, (int) $lineid);
+		} elseif (method_exists($object, 'deleteLine')) {
 			$object->deleteLine((int) $lineid);
 		} elseif (method_exists($object, 'deleteline')) {
 			$object->deleteline((int) $lineid, $user);
 		} else {
-			$this->db->query('DELETE FROM '.MAIN_DB_PREFIX.'propaldet WHERE rowid='.((int) $lineid));
-			$this->db->query('DELETE FROM '.MAIN_DB_PREFIX.'propaldet_extrafields WHERE fk_object='.((int) $lineid));
+			$this->db->query('DELETE FROM '.MAIN_DB_PREFIX.$this->lineTable($object).' WHERE rowid='.((int) $lineid));
+			$this->db->query('DELETE FROM '.MAIN_DB_PREFIX.$this->lineTable($object).'_extrafields WHERE fk_object='.((int) $lineid));
 		}
 	}
 
 	/**
-	 * Met a jour un extrafield d'une ligne de propale via l'API native.
+	 * Met a jour un extrafield d'une ligne (devis ou commande) via l'API native.
 	 *
-	 * @param  int    $lineid
-	 * @param  string $key    Nom d'extrafield sans prefixe 'options_'
-	 * @param  mixed  $value
+	 * @param  CommonObject $object
+	 * @param  int          $lineid
+	 * @param  string       $key    Nom d'extrafield sans prefixe 'options_'
+	 * @param  mixed        $value
 	 * @return void
 	 */
-	private function setExtraField($lineid, $key, $value)
+	private function setExtraField($object, $lineid, $key, $value)
 	{
-		require_once DOL_DOCUMENT_ROOT.'/comm/propal/class/propal.class.php';
-		$pline = new PropaleLigne($this->db);
+		$pline = $this->lineObject($object);
 		if ($pline->fetch((int) $lineid) > 0) {
 			$pline->array_options['options_'.$key] = $value;
 			$pline->insertExtraFields();
