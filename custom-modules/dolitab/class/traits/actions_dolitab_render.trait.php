@@ -35,7 +35,7 @@ trait ActionsDolitabRender
 	{
 		global $langs, $user, $conf;
 
-		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
+		if (!$this->isSupportedElement($object)) {
 			return 0;
 		}
 
@@ -61,7 +61,7 @@ trait ActionsDolitabRender
 		$dolitabPageBreak = (bool) Dolitab::opt($line, 'dolitab_page_break');
 		$dolitabSubtotal = Dolitab::subtotalEnabled($line);
 		$dolitabCollapsed = Dolitab::isCollapsed($line);
-		$dolitabEditable = (isset($object->statut) && $object->statut == 0) && $user->hasRight('propal', 'creer');
+		$dolitabEditable = (isset($object->statut) && $object->statut == 0) && $user->hasRight($this->rightsModule($object), 'creer');
 
 		// Montant inline du sous-titre "sous-total" (v2c) : recalcule a chaque
 		// rendu de ligne, a partir des lignes REELLES de l'ecran (pas des clones
