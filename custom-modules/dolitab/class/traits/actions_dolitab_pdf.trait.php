@@ -44,7 +44,7 @@ trait ActionsDolitabPdf
 	{
 		global $langs;
 
-		if (empty($object) || empty($object->element) || $object->element !== 'propal') {
+		if (!$this->isSupportedElement($object)) {
 			return 0;
 		}
 		if (!getDolGlobalInt('DOLITAB_PDF_ENABLED', 1)) {
@@ -129,7 +129,7 @@ trait ActionsDolitabPdf
 			$line->description = $desc;
 		}
 
-		self::$dolitabSavedLinesByPropal[(int) $object->id] = $object->lines;
+		self::$dolitabSavedLinesByPropal[$object->element.':'.((int) $object->id)] = $object->lines;
 		$object->lines = $ordered;
 		return 0;
 	}
@@ -172,19 +172,18 @@ trait ActionsDolitabPdf
 	public function afterPDFCreation($parameters, &$object, &$action, $hookmanager)
 	{
 		$propal = null;
-		if (isset($parameters['object']) && is_object($parameters['object'])
-			&& isset($parameters['object']->element) && $parameters['object']->element === 'propal') {
+		if (isset($parameters['object']) && is_object($parameters['object']) && $this->isSupportedElement($parameters['object'])) {
 			$propal = $parameters['object'];
-		} elseif (is_object($object) && isset($object->element) && $object->element === 'propal') {
+		} elseif (is_object($object) && $this->isSupportedElement($object)) {
 			$propal = $object;
 		}
 		if ($propal === null) {
 			return 0;
 		}
-		$pid = (int) $propal->id;
-		if (isset(self::$dolitabSavedLinesByPropal[$pid])) {
-			$propal->lines = self::$dolitabSavedLinesByPropal[$pid];
-			unset(self::$dolitabSavedLinesByPropal[$pid]);
+		$cacheKey = $propal->element.':'.((int) $propal->id);
+		if (isset(self::$dolitabSavedLinesByPropal[$cacheKey])) {
+			$propal->lines = self::$dolitabSavedLinesByPropal[$cacheKey];
+			unset(self::$dolitabSavedLinesByPropal[$cacheKey]);
 		}
 		return 0;
 	}
