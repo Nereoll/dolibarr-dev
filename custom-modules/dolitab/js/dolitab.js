@@ -28,13 +28,15 @@
   /* ---------------- fonctions pures (testables) ---------------- */
 
   function activeTabStorageKey(propalId) {
-    return "dolitab:propal:" + propalId;
+    return "dolitab:" + (CFG.element || "propal") + ":" + propalId;
   }
 
   /* FILO : reglage d'affichage pur pour le redacteur (aucun effet sur le devis ou
-	   son PDF) -> jamais persiste en base, uniquement en localStorage par devis. */
+	   son PDF) -> jamais persiste en base, uniquement en localStorage par devis.
+	   Prefixe par CFG.element pour eviter qu'un devis et une commande de meme id
+	   ne partagent la meme preference d'affichage. */
   function filoStorageKey(propalId) {
-    return "dolitab:filo:" + propalId;
+    return "dolitab:filo:" + (CFG.element || "propal") + ":" + propalId;
   }
 
   function isValidHexColor(c) {

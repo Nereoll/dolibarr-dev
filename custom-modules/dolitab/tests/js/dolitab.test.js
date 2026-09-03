@@ -80,7 +80,14 @@ describe('Dolitab — fonctions pures', () => {
 	});
 
 	it('filoStorageKey', () => {
-		expect(load().Dolitab.filoStorageKey(7)).toBe('dolitab:filo:7');
+		expect(load().Dolitab.filoStorageKey(7)).toBe('dolitab:filo:propal:7');
+	});
+
+	it('activeTabStorageKey/filoStorageKey distinguent propal et commande pour le meme id', () => {
+		const wPropal = load(TABLE, { element: 'propal' });
+		const wCommande = load(TABLE, { element: 'commande' });
+		expect(wPropal.Dolitab.activeTabStorageKey(7)).not.toBe(wCommande.Dolitab.activeTabStorageKey(7));
+		expect(wPropal.Dolitab.filoStorageKey(7)).not.toBe(wCommande.Dolitab.filoStorageKey(7));
 	});
 
 	it('isValidHexColor', () => {
@@ -440,7 +447,7 @@ describe('Dolitab — comportement', () => {
 			runScripts: 'dangerously',
 			url: 'http://localhost/'
 		});
-		dom.window.localStorage.setItem('dolitab:filo:7', '1');
+		dom.window.localStorage.setItem('dolitab:filo:propal:7', '1');
 		dom.window.DOLITAB_CONFIG = Object.assign({}, CFG, { filo: 0 });
 		const s = dom.window.document.createElement('script');
 		s.textContent = SRC;
