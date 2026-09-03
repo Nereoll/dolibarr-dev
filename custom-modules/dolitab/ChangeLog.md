@@ -1,5 +1,15 @@
 # ChangeLog — dolitab
 
+## 1.3.6 - 2026-09-03
+- Refactor interne : `class/actions_dolitab.class.php` et
+  `class/dolitab.class.php` sont désormais découpés en une classe fine
+  chacune composée de plusieurs traits PHP (`class/traits/`), regroupés
+  par responsabilité (rendu PDF, rendu écran, aiguillage d'actions,
+  structure d'onglets, couleurs...). Aucun changement de comportement,
+  aucune signature modifiée — travail préparatoire au support des
+  commandes (`commande`), qui ajoutera du code dans plusieurs de ces
+  responsabilités.
+
 ## 1.3.5 - 2026-09-02
 - Le formulaire natif Dolibarr d'ajout de ligne produit/service (et, si
   activée, sa ligne de plage de dates) apparaît désormais en tête du
