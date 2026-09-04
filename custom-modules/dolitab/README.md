@@ -2,7 +2,9 @@
 
 Remplace les titres/sous-titres de devis par des **onglets filtrants colorés**, façon
 classeur multi-feuilles. Un seul onglet visible à la fois dans l'écran d'édition de la
-proposition commerciale.
+proposition commerciale. Fonctionne aussi sur les **commandes** (`commande`) dès lors
+que le module Commandes clients est activé sur le site — mêmes onglets/sous-titres,
+même rendu écran et PDF, aucune activation automatique du module Commandes requise.
 
 - Conception : `../../docs/superpowers/specs/2026-08-28-dolitab-design.md`
 - Plan d'implémentation : `../../docs/superpowers/plans/2026-08-28-dolitab.md`
@@ -174,6 +176,51 @@ déjà visible sans scroll en haut de page).
   exception à ce principe dans ce module). L'état est partagé entre tous
   les utilisateurs du devis et n'affecte jamais le PDF généré, toujours
   complet. Un chevron sur le bandeau indique l'état (déplié/replié).
+
+## Compatibilité InfraSPack — texte parasite sur le PDF (`BadValueForParamExtraFieldsObjectKey`)
+
+**Symptôme :** chaque ligne du PDF (produit, onglet, sous-titre...) affiche un
+bloc de texte listant tous les extrafields dolitab avec la valeur
+`BadValueForParamExtraFieldsObjectKey` au lieu de rien.
+
+**Ce n'est pas un bug dolitab.** InfraSPack a une fonctionnalité indépendante
+— « afficher les attributs supplémentaires des lignes sur le PDF » — avec un
+interrupteur **par type de document** (`INFRASPLUS_PDF_EXFL_D` pour les
+devis, `INFRASPLUS_PDF_EXFL_C` pour les commandes, etc.). Un bug préexistant
+d'InfraSPack (`pdf_InfraSPlus_ExtraFieldsLines()` dans
+`infraspackplus.pdf.lib.php`, appel à `showOutputField()` sans son 4ᵉ
+paramètre requis) fait que, dès que cet interrupteur est actif pour un type
+de document, **tout** extrafield de ligne défini sur la table correspondante
+affiche ce texte — y compris les extrafields dolitab, pourtant enregistrés en
+`list=0` (« jamais visible »), car le bug empêche ce flag d'être respecté.
+Ce n'est visible que si l'interrupteur du type de document concerné est
+activé **et** que la table a au moins un extrafield custom enregistré —
+c'est pour ça que ça peut être invisible côté devis depuis des années et
+apparaître seulement à l'activation de dolitab sur les commandes (ou tout
+autre module ajoutant un extrafield de ligne).
+
+**Diagnostic :** Configuration → InfraSPackPlus → icône de configuration →
+onglet « Attributs Supplémentaires », **second bloc** de la page (« Afficher
+les attributs supplémentaires des **Lignes de** Devis/Commandes... » —
+attention à ne pas confondre avec le premier bloc « ... dans les notes »,
+sans rapport). Vérifier l'état de l'interrupteur pour le type de document
+concerné (`INFRASPLUS_PDF_EXFL_D`/`_C`/`_CT`/...).
+
+**Correctif (config, aucun code touché) :** désactiver l'interrupteur
+concerné pour retrouver la parité avec les types de document où il est déjà
+désactivé. Si le widget on/off de cette page ne réagit pas au clic (bug
+distinct, JS silencieux) :
+
+1. Aller sur `/admin/const.php?visible=all&name=INFRASPLUS_PDF_EXFL_C`
+   (adapter le nom de la constante) — cette page native Dolibarr liste
+   *toutes* les constantes par nom, y compris celles créées en `visible=0`
+   par InfraSPack (masquées de la liste par défaut de cette même page).
+2. Éditer le champ valeur à `0`, cliquer « Modifier ».
+3. Régénérer le PDF pour confirmer.
+
+Ne **jamais** essayer de forcer le lien du widget cassé en navigation directe
+(clic molette, copier/coller l'URL) : la page est protégée par un jeton
+anti-CSRF, la requête est rejetée sans lui.
 
 ## Tests (poste de développement uniquement)
 

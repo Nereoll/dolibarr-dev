@@ -1,5 +1,12 @@
 # ChangeLog — dolitab
 
+## 1.4.0 - 2026-09-03
+- Dolitab fonctionne désormais aussi sur les commandes (`commande`), à
+  parité écran et PDF avec les devis — mêmes onglets/sous-titres/texte
+  libre, mêmes bandeaux pleine largeur en PDF, actif uniquement si le
+  module Commande est déjà activé sur le site (aucune activation
+  automatique, aucun changement pour les sites propal-only).
+
 ## 1.3.6 - 2026-09-03
 - Refactor interne : `class/actions_dolitab.class.php` et
   `class/dolitab.class.php` sont désormais découpés en une classe fine

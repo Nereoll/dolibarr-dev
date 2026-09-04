@@ -113,16 +113,18 @@ discussions déjà eues cette session (chantier InfraSPack/PDF natif) :
 
 ## Chantier non scopé — support des commandes
 
-**Statut : mentionné comme objectif final par l'utilisateur, pas encore
-discuté.** « Je veux régler cela afin que le module de devis par onglet soit
-propre avant de l'exporter aussi aux commandes. » Étendre dolitab de
-`propal` à `commande` (et potentiellement `facture`) est un changement
-d'envergure a priori significative (hooks, extrafields, et sans doute pas
-mal de code actuellement écrit en dur pour `element === 'propal'` à travers
-`class/actions_dolitab.class.php` — non audité pour ce document). À traiter
-comme son propre chantier de conception le moment venu, après que les
-chantiers UX ci-dessus soient stabilisés sur les propales, comme le souhaite
-l'utilisateur.
+**Statut : décomposé en 3 chantiers par l'utilisateur.**
+« Je veux régler cela afin que le module de devis par onglet soit propre
+avant de l'exporter aussi aux commandes. » Étendre dolitab de `propal` à
+`commande` a été découpé en 3 chantiers successifs :
+0. Refactor en traits PHP (préparatoire) — **livré (1.3.6, 2026-09-03)**.
+1. Généraliser + activer dolitab sur les commandes (parité écran + PDF) —
+   **livré (1.4.0, 2026-09-03)**.
+2. Vérifier/sécuriser la conversion native devis → commande (propagation
+   des extrafields dolitab lors de `Commande::createFromProposal()`) —
+   **pas encore fait**, reste à brainstormer comme son propre chantier.
+
+`facture` n'a pas été redemandé et reste hors périmètre.
 
 ## Point d'interrogation non classé — WYSIWYG
 
