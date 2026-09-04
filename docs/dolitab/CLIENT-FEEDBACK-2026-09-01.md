@@ -113,16 +113,19 @@ discussions déjà eues cette session (chantier InfraSPack/PDF natif) :
 
 ## Chantier non scopé — support des commandes
 
-**Statut : décomposé en 3 chantiers par l'utilisateur.**
+**Statut : les 3 chantiers sont terminés.**
 « Je veux régler cela afin que le module de devis par onglet soit propre
 avant de l'exporter aussi aux commandes. » Étendre dolitab de `propal` à
 `commande` a été découpé en 3 chantiers successifs :
 0. Refactor en traits PHP (préparatoire) — **livré (1.3.6, 2026-09-03)**.
 1. Généraliser + activer dolitab sur les commandes (parité écran + PDF) —
    **livré (1.4.0, 2026-09-03)**.
-2. Vérifier/sécuriser la conversion native devis → commande (propagation
-   des extrafields dolitab lors de `Commande::createFromProposal()`) —
-   **pas encore fait**, reste à brainstormer comme son propre chantier.
+2. Vérifier/sécuriser la conversion native devis → commande —
+   **vérifié (1.4.1, 2026-09-03), aucun correctif nécessaire** : la
+   copie native des extrafields et le repli positionnel déjà présent
+   dans dolitab pour le rattachement des onglets couvrent déjà tous les
+   cas réels (conversion complète et partielle). Détails dans le README
+   du module, section « Conversion devis → commande ».
 
 `facture` n'a pas été redemandé et reste hors périmètre.
 

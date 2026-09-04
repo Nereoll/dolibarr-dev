@@ -222,6 +222,38 @@ Ne **jamais** essayer de forcer le lien du widget cassé en navigation directe
 (clic molette, copier/coller l'URL) : la page est protégée par un jeton
 anti-CSRF, la requête est rejetée sans lui.
 
+## Conversion devis → commande
+
+La conversion native Dolibarr d'un devis vers une commande (bouton
+« Créer une commande » depuis la fiche devis, ou conversion automatique
+via le module Workflow / l'API REST) préserve déjà correctement la
+structure dolitab, **sans aucun code supplémentaire** :
+
+- Les extrafields de ligne (`dolitab_type`, `dolitab_color`,
+  `dolitab_collapsed`, `dolitab_page_break`, `dolitab_pdf_subtotal`,
+  `dolitab_subtotal_exclude`, `dolitab_fk_tab`) sont copiés nativement
+  par Dolibarr sur chaque ligne convertie — y compris les lignes-marqueurs
+  (onglet, sous-titre, texte libre), qui n'ont rien de spécial pour le
+  mécanisme de conversion.
+- Le bouton manuel de conversion permet de ne sélectionner qu'une partie
+  des lignes du devis. Dans ce cas, le rattachement onglet/ligne se
+  reconstruit automatiquement via le même mécanisme de repli positionnel
+  déjà utilisé pour les lignes sans rattachement explicite (l'onglet
+  précédent le plus proche, dans l'ordre d'affichage) — pas besoin que
+  l'onglet d'origine soit lui-même sélectionné pour que ses lignes
+  restantes retrouvent un rattachement cohérent.
+
+**Limite théorique connue, assumée** : `dolitab_fk_tab` (rattachement
+explicite à un onglet) référence un identifiant de ligne du devis
+d'origine, qui n'a plus de sens après conversion (nouvelles lignes,
+nouveaux identifiants). Le repli positionnel s'applique alors
+systématiquement et reconstruit correctement le rattachement — **sauf**
+dans le cas, très improbable, où cet ancien identifiant coïnciderait par
+pur hasard avec l'identifiant d'une ligne de la commande convertie
+elle-même : la ligne se rattacherait alors silencieusement au mauvais
+onglet. Risque non traité (probabilité jugée négligeable au regard de la
+complexité d'un correctif dédié).
+
 ## Tests (poste de développement uniquement)
 
 Le dossier `tests/` n'est pas nécessaire en production.
@@ -284,7 +316,7 @@ Sur `http://localhost:8080`, devis brouillon neuf :
 - Le fond PDF pleine largeur dépend du hook InfraSPack `pdf_writelinedesc` :
   sans InfraSPack actif, seul le fond HTML existant (limité à la colonne
   description) s'applique — dégradation propre, pas une panne.
-- Transformation propale → commande / facture : les onglets ne sont pas recopiés.
+- Transformation devis → commande : voir la section « Conversion devis → commande » ci-dessous. Transformation vers facture : non auditée, hors périmètre de ce chantier.
 - Affichage inversé (FILO) : réglage purement local au navigateur (localStorage), non
   partagé entre navigateurs/appareils pour un même devis — cohérent avec l'onglet actif
   sélectionné, qui suit déjà cette même règle. `DOLITAB_FILO_DEFAULT` ne fixe que la

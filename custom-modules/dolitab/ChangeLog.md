@@ -1,5 +1,11 @@
 # ChangeLog — dolitab
 
+## 1.4.1 - 2026-09-03
+- Vérification (sans changement de comportement) : la conversion native
+  devis → commande de Dolibarr préserve déjà correctement la structure
+  dolitab (onglets, sous-titres, texte libre) sans code supplémentaire —
+  voir README, section « Conversion devis → commande ».
+
 ## 1.4.0 - 2026-09-03
 - Dolitab fonctionne désormais aussi sur les commandes (`commande`), à
   parité écran et PDF avec les devis — mêmes onglets/sous-titres/texte
